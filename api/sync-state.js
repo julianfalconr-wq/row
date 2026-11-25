@@ -380,6 +380,8 @@
 //      the merged result; 404 if id doesn't exist
 // =============================================================
 
+import { fetchGarminActivities, GarminError } from '../lib/garmin.js';
+
 const ALLOWED_KEYS = ['gym', 'finance', 'dailystack'];
 const MAX_BODY_CHARS = 20000; // generous ceiling for a "summary" — guards against accidental raw dumps
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -819,6 +821,28 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
 
   const resource = req.query && req.query.resource;
+
+  // GET /api/sync-state?resource=garmin-activities&from=YYYY-MM-DD&to=YYYY-MM-DD
+  //   (auth: x-dashboard-secret header, same as every other resource)
+  // Read-only view of the user's own Garmin Connect activities through Garmin's
+  // Personal API. The key stays in GARMIN_PERSONAL_API_KEY on the server; the
+  // browser only ever receives the normalized activity summaries (lib/garmin.js).
+  if (resource === 'garmin-activities') {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'method not allowed' });
+    if (!checkAuth(req, res)) return;
+    const { from, to } = req.query || {};
+    if (!DATE_RE.test(from || '') || !DATE_RE.test(to || '')) return res.status(400).json({ error: 'from/to must be YYYY-MM-DD' });
+    const spanDays = (Date.parse(to) - Date.parse(from)) / 86400000;
+    if (!(spanDays >= 0 && spanDays <= 31)) return res.status(400).json({ error: 'range must be 0-31 days' });
+    try {
+      const activities = await fetchGarminActivities(process.env.GARMIN_PERSONAL_API_KEY, from, to);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, activities });
+    } catch (e) {
+      if (e instanceof GarminError) return res.status(e.status).json({ error: e.code });
+      return res.status(500).json({ error: 'garmin_unexpected' });
+    }
+  }
 
   if (resource === 'habit-config' || resource === 'daily-habits' || resource === 'general-settings' || resource === 'restrictions' || resource === 'activity-types' || resource === 'plans' || resource === 'race-checklist' || resource === 'training-availability' || resource === 'training-availability-override' || resource === 'weekly-rhythm') {
     if (!checkAuth(req, res)) return;

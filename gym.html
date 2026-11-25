@@ -2457,6 +2457,12 @@ img, video, canvas, svg { max-width: 100%; }
       </div>
 
       <div class="po-sub-section">
+        <div class="po-sub-title">Import from Garmin</div>
+        <button type="button" class="po-btn-secondary" id="garminImportBtn" style="width:100%">Import last 7 days</button>
+        <div id="garminImportStatus" class="whoop-import-status"></div>
+      </div>
+
+      <div class="po-sub-section">
         <div class="po-sub-title">Log an activity</div>
         <div class="run-field" style="margin-bottom:14px">
           <label>Activity type</label>
@@ -2516,7 +2522,7 @@ img, video, canvas, svg { max-width: 100%; }
        WHOOP AUTO-IMPORT section for the full flow. -->
   <div class="po-modal-bg" id="whoopImportModalBg">
     <div class="po-modal" style="max-width:480px">
-      <h3>Import WHOOP workouts</h3>
+      <h3 id="whoopImportTitle">Import WHOOP workouts</h3>
       <div id="whoopImportList" class="whoop-import-list"></div>
       <div class="po-modal-actions">
         <button type="button" class="po-btn-secondary" id="whoopImportCancel">Cancel</button>
@@ -5170,7 +5176,7 @@ img, video, canvas, svg { max-width: 100%; }
   }
   function isDuplicatePair(a, b) {
     if (!a || !b) return false;
-    if (!a.whoopId && !b.whoopId) return false; // never flags two independently-manual entries
+    if (!a.whoopId && !b.whoopId && !a.garminId && !b.garminId) return false; // never flags two independently-manual entries
     if (a.dateKey !== b.dateKey) return false;
     if (canonicalActivityKey(a.activityTypeId) !== canonicalActivityKey(b.activityTypeId)) return false;
     const durMatch = isWithinTolerancePct(a.durationMin, b.durationMin, DUPLICATE_TOLERANCE.durationPct);
@@ -5224,6 +5230,17 @@ img, video, canvas, svg { max-width: 100%; }
     set.add(whoopId);
     try { localStorage.setItem(PO_SKIPPED_WHOOP_KEY, JSON.stringify(Array.from(set))); } catch (e) {}
   }
+  // Same "Skip this one" memory as WHOOP's, kept in its own key (Garmin ids are
+  // numeric strings, WHOOP's are UUIDs, but the two lists stay independent).
+  const PO_SKIPPED_GARMIN_KEY = 'po_coach_skipped_garmin_v1';
+  function loadSkippedGarminIds() {
+    try { const arr = JSON.parse(localStorage.getItem(PO_SKIPPED_GARMIN_KEY)); return Array.isArray(arr) ? arr.map(String) : []; } catch (e) { return []; }
+  }
+  function markGarminIdSkipped(garminId) {
+    const set = new Set(loadSkippedGarminIds());
+    set.add(String(garminId));
+    try { localStorage.setItem(PO_SKIPPED_GARMIN_KEY, JSON.stringify(Array.from(set))); } catch (e) {}
+  }
   // One-line human label for the duplicate-warning prompt, e.g. "run,
   // 5.1 km, 31 min" — built from the type's OWN unit/unitKind, same
   // convention as activityStatsLine, just without the RPE/notes parts
@@ -5260,6 +5277,19 @@ img, video, canvas, svg { max-width: 100%; }
       whoopId: whoopEntry.whoopId,
       whoopHeartRate: whoopEntry.whoopHeartRate != null ? whoopEntry.whoopHeartRate : manualEntry.whoopHeartRate,
       whoopStrain: whoopEntry.whoopStrain != null ? whoopEntry.whoopStrain : manualEntry.whoopStrain,
+    });
+  }
+  // Garmin twin of mergeActivityEntries: same rule (the existing entry's own
+  // duration/distance win when it has them), but it only ever touches the
+  // garmin* fields so an entry that already carries a whoopId keeps it.
+  function mergeGarminIntoEntry(existingEntry, garminEntry) {
+    return Object.assign({}, existingEntry, {
+      durationMin: existingEntry.durationMin != null ? existingEntry.durationMin : garminEntry.durationMin,
+      distanceKm: existingEntry.distanceKm != null ? existingEntry.distanceKm : garminEntry.distanceKm,
+      garminDurationMin: garminEntry.durationMin != null ? garminEntry.durationMin : existingEntry.garminDurationMin,
+      garminDistanceKm: garminEntry.distanceKm != null ? garminEntry.distanceKm : existingEntry.garminDistanceKm,
+      garminId: garminEntry.garminId,
+      garminHeartRate: garminEntry.garminHeartRate != null ? garminEntry.garminHeartRate : existingEntry.garminHeartRate,
     });
   }
   // Retroactive scan for the History list's "Possible duplicates"
@@ -5493,6 +5523,7 @@ img, video, canvas, svg { max-width: 100%; }
     return Math.round(raw * 100) / 100;
   }
   let whoopImportDrafts = [];
+  let importProvider = 'whoop'; // which button opened the shared review modal: 'whoop' | 'garmin'
   // BUG FIX (reported duplicates) — a draft with duplicateOf set shows
   // the exact "Looks like you already logged this (...)" warning plus
   // the 3-way choice (Merge/Keep both/Skip this one) instead of the
@@ -5556,6 +5587,8 @@ img, video, canvas, svg { max-width: 100%; }
     });
   }
   async function openWhoopImportModal() {
+    importProvider = 'whoop';
+    $$('whoopImportTitle').textContent = 'Import WHOOP workouts';
     const btn = $$('whoopImportBtn');
     const statusEl = $$('whoopImportStatus');
     btn.disabled = true;
@@ -5593,6 +5626,82 @@ img, video, canvas, svg { max-width: 100%; }
     renderWhoopImportList();
     $$('whoopImportModalBg').classList.add('show');
   }
+  // ============================================================
+  // GARMIN IMPORT — same review modal, duplicate prompt and Kind selector
+  // as the WHOOP import above. The Garmin personal key never reaches the
+  // browser: /api/sync-state?resource=garmin-activities does the Garmin
+  // call server-side and returns normalized summaries (lib/garmin.js).
+  // Sent with the x-dashboard-secret HEADER, not in the URL.
+  // Strength sessions are not imported here — Row tracks those as gym
+  // sessions, not as activities.
+  // ============================================================
+  const GARMIN_ERROR_TEXT = {
+    garmin_not_configured: 'Garmin is not set up on the server yet (missing key).',
+    garmin_key_rejected: 'Garmin rejected the key. It may have expired: create a new one in Garmin Connect.',
+    unauthorized: 'Unlock Row first (dashboard secret missing).',
+    default: 'Could not get your Garmin activities. Try again in a moment.',
+  };
+  async function fetchGarminActivities(fromKey, toKey) {
+    try {
+      const r = await fetch('/api/sync-state?resource=garmin-activities&from=' + encodeURIComponent(fromKey) + '&to=' + encodeURIComponent(toKey), {
+        headers: { 'x-dashboard-secret': getSecret() },
+      });
+      let j = null;
+      try { j = await r.json(); } catch (e) { j = null; }
+      if (!r.ok) return { ok: false, error: (j && j.error) || ('http_' + r.status) };
+      return { ok: true, activities: Array.isArray(j && j.activities) ? j.activities : [] };
+    } catch (e) {
+      return { ok: false, error: 'network' };
+    }
+  }
+  function garminActivityToDraft(a) {
+    // startLocal is the watch's own local time ('YYYY-MM-DD HH:MM:SS').
+    const startMs = a.startLocal ? Date.parse(String(a.startLocal).replace(' ', 'T')) : NaN;
+    const dateKey = isFinite(startMs) ? DayLib.effectiveDateKey(new Date(startMs)) : DayLib.effectiveDateKey();
+    return {
+      garminId: String(a.garminId),
+      sportName: a.sportName || 'Workout',
+      dateKey,
+      durationMin: a.durationMin != null ? a.durationMin : null,
+      distanceMeters: a.distanceMeters != null ? a.distanceMeters : null,
+      heartRate: a.heartRate != null ? a.heartRate : null,
+      strain: null,
+    };
+  }
+  async function openGarminImportModal() {
+    const btn = $$('garminImportBtn');
+    const statusEl = $$('garminImportStatus');
+    btn.disabled = true;
+    statusEl.textContent = 'Fetching…';
+    const fromKey = DayLib.effectiveDateKey(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
+    const toKey = DayLib.effectiveDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000));
+    const res = await fetchGarminActivities(fromKey, toKey);
+    btn.disabled = false;
+    if (!res.ok) { statusEl.textContent = GARMIN_ERROR_TEXT[res.error] || GARMIN_ERROR_TEXT.default; return; }
+    const alreadyImported = new Set(activityEntries.filter((a) => a.garminId).map((a) => String(a.garminId)));
+    const skipped = new Set(loadSkippedGarminIds());
+    const candidates = res.activities.filter((a) => a && a.garminId && a.typeKey !== 'strength_training');
+    const fresh = candidates.filter((a) => !alreadyImported.has(String(a.garminId)) && !skipped.has(String(a.garminId)));
+    if (!fresh.length) {
+      statusEl.textContent = candidates.length ? 'Everything from the last 7 days is already imported or skipped.' : 'No Garmin activities found in the last 7 days.';
+      return;
+    }
+    whoopImportDrafts = fresh.map((a) => {
+      const draft = garminActivityToDraft(a);
+      const { type, isNew } = matchOrCreateType(draft.sportName, draft.distanceMeters);
+      // matchOrCreateType names brand-new type ids 'whoop_<slug>'; Garmin-created ones get their own prefix.
+      if (isNew) type.id = 'garmin_' + String(type.id).replace(/^whoop_/, '');
+      const distanceKm = distanceValueForWhoopType(draft.distanceMeters, type);
+      const duplicateOf = findDuplicateMatch({ id: null, dateKey: draft.dateKey, activityTypeId: type.id, distanceKm, durationMin: draft.durationMin, garminId: draft.garminId }, activityEntries);
+      return { ...draft, distanceKm, type, isNew, include: true, duplicateOf, duplicateAction: duplicateOf ? 'merge' : null };
+    });
+    importProvider = 'garmin';
+    $$('whoopImportTitle').textContent = 'Import Garmin workouts';
+    statusEl.textContent = '';
+    renderWhoopImportList();
+    $$('whoopImportModalBg').classList.add('show');
+  }
+  $$('garminImportBtn').addEventListener('click', openGarminImportModal);
   $$('whoopImportBtn').addEventListener('click', openWhoopImportModal);
   $$('whoopImportCancel').addEventListener('click', () => { $$('whoopImportModalBg').classList.remove('show'); });
   $$('whoopImportModalBg').addEventListener('click', (e) => { if (e.target.id === 'whoopImportModalBg') $$('whoopImportModalBg').classList.remove('show'); });
@@ -5608,7 +5717,7 @@ img, video, canvas, svg { max-width: 100%; }
     const btn = $$('whoopImportConfirm');
     btn.disabled = true;
     try {
-      skipDrafts.forEach((d) => markWhoopIdSkipped(d.whoopId));
+      skipDrafts.forEach((d) => { if (d.garminId) markGarminIdSkipped(d.garminId); else markWhoopIdSkipped(d.whoopId); });
       // Any brand-new types get created (persisted) BEFORE the entries
       // that reference them, so a refresh never briefly shows an
       // activity type that "shouldn't" exist yet. A 'merge' draft
@@ -5630,7 +5739,9 @@ img, video, canvas, svg { max-width: 100%; }
         if (d.duplicateAction === 'merge' && d.duplicateOf) {
           const idx = activityEntries.findIndex((a) => a.id === d.duplicateOf.id);
           if (idx !== -1) {
-            activityEntries[idx] = mergeActivityEntries(activityEntries[idx], { whoopId: d.whoopId, durationMin: d.durationMin, distanceKm: d.distanceKm, whoopHeartRate: d.heartRate, whoopStrain: d.strain });
+            activityEntries[idx] = d.garminId
+              ? mergeGarminIntoEntry(activityEntries[idx], { garminId: d.garminId, durationMin: d.durationMin, distanceKm: d.distanceKm, garminHeartRate: d.heartRate })
+              : mergeActivityEntries(activityEntries[idx], { whoopId: d.whoopId, durationMin: d.durationMin, distanceKm: d.distanceKm, whoopHeartRate: d.heartRate, whoopStrain: d.strain });
             // FEATURE (reported, part 1 of 2) — set ONLY if the user
             // actually picked one here; never erases an existing tag
             // on the entry being merged into, same "don't change merge
@@ -5645,11 +5756,10 @@ img, video, canvas, svg { max-width: 100%; }
           dateKey: d.dateKey,
           activityTypeId: d.type.id,
           effort: null,
-          notes: 'Imported from WHOOP',
-          whoopId: d.whoopId,
-          whoopHeartRate: d.heartRate,
-          whoopStrain: d.strain,
+          notes: d.garminId ? 'Imported from Garmin' : 'Imported from WHOOP',
         };
+        if (d.garminId) { entry.garminId = d.garminId; entry.garminHeartRate = d.heartRate; }
+        else { entry.whoopId = d.whoopId; entry.whoopHeartRate = d.heartRate; entry.whoopStrain = d.strain; }
         if (d.type.unitKind === 'distance' && d.distanceKm != null) entry.distanceKm = d.distanceKm;
         if (d.durationMin != null) entry.durationMin = d.durationMin;
         if (d.kind) entry.kind = d.kind;
@@ -5671,7 +5781,7 @@ img, video, canvas, svg { max-width: 100%; }
       if (addedCount) parts.push('Imported ' + addedCount + ' ' + (addedCount === 1 ? 'workout' : 'workouts'));
       if (mergedCount) parts.push('merged ' + mergedCount + ' into existing ' + (mergedCount === 1 ? 'entry' : 'entries'));
       if (skipDrafts.length) parts.push('skipped ' + skipDrafts.length);
-      $$('whoopImportStatus').textContent = parts.length ? parts.join(', ') + '.' : 'Nothing imported.';
+      $$(importProvider === 'garmin' ? 'garminImportStatus' : 'whoopImportStatus').textContent = parts.length ? parts.join(', ') + '.' : 'Nothing imported.';
     } finally {
       btn.disabled = false;
     }
@@ -5728,9 +5838,12 @@ img, video, canvas, svg { max-width: 100%; }
         const action = btn.dataset.dupBannerAction;
         if (action === 'merge') {
           const whoopSide = pair.a.whoopId ? pair.a : (pair.b.whoopId ? pair.b : null);
-          const manualSide = whoopSide === pair.a ? pair.b : pair.a;
-          const survivor = whoopSide ? mergeActivityEntries(manualSide, whoopSide) : manualSide;
-          const removedId = whoopSide ? whoopSide.id : pair.b.id;
+          const garminSide = !whoopSide ? (pair.a.garminId ? pair.a : (pair.b.garminId ? pair.b : null)) : null;
+          const manualSide = (whoopSide || garminSide) === pair.a ? pair.b : pair.a;
+          const survivor = whoopSide ? mergeActivityEntries(manualSide, whoopSide)
+            : (garminSide ? mergeGarminIntoEntry(manualSide, { garminId: garminSide.garminId, durationMin: garminSide.durationMin, distanceKm: garminSide.distanceKm, garminHeartRate: garminSide.garminHeartRate })
+            : manualSide);
+          const removedId = whoopSide ? whoopSide.id : (garminSide ? garminSide.id : pair.b.id);
           activityEntries = activityEntries.filter((a) => a.id !== removedId).map((a) => a.id === survivor.id ? survivor : a);
           activitySave(activityEntries);
         } else {
