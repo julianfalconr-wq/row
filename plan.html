@@ -997,8 +997,14 @@ document.addEventListener('DOMContentLoaded', function () {
   // matching the last checkpoint's. Once everything matches, this
   // returns false and the button stays hidden — re-running changes
   // nothing.
+  // The backfill table above describes ONE plan (the Oct 2026 Ixtapa
+  // plan, week 1 = PLAN_WEEK1_MONDAY). A plan started later (e.g. the
+  // Jan 2027 Triestacas/5K/Ixtapa plan) carries its own weekly numbers
+  // and must never be offered this backfill, even where dates overlap.
+  const PLAN_BACKFILL_LEGACY_CUTOFF = '2026-12-01';
   function planBackfillEligible(plan) {
     if (!plan || plan.goalType !== 'running_distance' || !Array.isArray(plan.weeklyCheckpoints)) return false;
+    if (plan.startDate && plan.startDate >= PLAN_BACKFILL_LEGACY_CUTOFF) return false;
     const cumulativeByWeek = computeRunCumulativeTargets(plan);
     const disciplineOrCheckpointStale = plan.weeklyCheckpoints.some((cp) => {
       const weekKey = checkpointCanonicalRange(cp).start;
