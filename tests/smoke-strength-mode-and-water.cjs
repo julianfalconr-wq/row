@@ -121,6 +121,8 @@ function extractConst(src, name) {
   check('workout done -> logged', has(D, D, {}, null, null) === true);
   delete store.po_coach_workout_done;
   check('Cronometer food -> logged', has(D, D, {}, { available: true, fraction: 0.5 }, null) === true);
+  check('Cronometer row with 0 kcal (only WHOOP data) -> NULO', has(D, D, {}, { available: true, fraction: 0.1, energyKcal: 0 }, null) === false);
+  check('Cronometer 650 kcal -> logged', has(D, D, {}, { available: true, fraction: 0.4, energyKcal: 650 }, null) === true);
   const mainSrc = fs.readFileSync(path.join(ROOT, 'main.html'), 'utf8');
   check('main shows NULO and keeps NULO days out of the week', mainSrc.includes("today.nulo ? 'NULO'") && mainSrc.includes('ScoreLib.dayHasAnyLog(dk, dPlain'));
   const trendsSrc = fs.readFileSync(path.join(ROOT, 'trends.html'), 'utf8');

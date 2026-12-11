@@ -422,7 +422,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const targets = window.CronoLib.loadTargets();
         const totals = window.CronoLib.sumNutrientsForDate(cronoCache.rows, cronoCache.headers, dk, targets);
         const { score: s } = window.CronoLib.computeScore(totals, targets);
-        if (s != null) nutrition = { available: true, fraction: s / 100 };
+        if (s != null) nutrition = { available: true, fraction: s / 100, energyKcal: Number(totals.energy) || 0 };
       }
     }
     const manual = ScoreLib.scoreManualHabitsForDate(habitConfig, entriesByDate, dk, weekMonday);

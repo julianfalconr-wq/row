@@ -439,7 +439,9 @@
       const acts = JSON.parse(localStorage.getItem('po_coach_activities')) || [];
       if (acts.some((a) => a && a.dateKey === datePlainKey)) return true;
     } catch (err) {}
-    if (nutrition && nutrition.available) return true;
+    // Cronometer keeps a row for days with only WHOOP exercise/biometrics
+    // (0 kcal eaten) — that is not food logged.
+    if (nutrition && nutrition.available && !(nutrition.energyKcal != null && !(nutrition.energyKcal > 0))) return true;
     return false;
   }
   window.ScoreLib = {
