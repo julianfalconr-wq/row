@@ -415,7 +415,35 @@
     const fraction = Math.min(1, drankMl / targetMl);
     return { available: true, fraction, label: 'Water', detail: Math.round(drankMl) + ' / ' + Math.round(targetMl) + ' ml' };
   }
+  // "NULO" days — a day where the user registered NOTHING gets no score
+  // at all (null), instead of a low number built from categories that
+  // are "available" without any input (a missed Daily Stack dose, the
+  // weekly cardio pace, a planned strength day). Null days are shown as
+  // NULO and are left out of weekly averages and trend lines.
+  // Registered = any of: a habit answer that day (N/A counts), water
+  // logged (> 0), a Daily Stack item taken, a strength workout marked
+  // done, an activity logged on that date, or Cronometer food that day.
+  function dayHasAnyLog(dateActiveKey, datePlainKey, entriesByDate, nutrition, stack) {
+    const e = entriesByDate && entriesByDate[dateActiveKey];
+    if (e && typeof e === 'object' && Object.keys(e).length) return true;
+    try {
+      const w = JSON.parse(localStorage.getItem('po_water_v1'));
+      if (w && w.logs && Number(w.logs[datePlainKey]) > 0) return true;
+    } catch (err) {}
+    if (stack && stack.available && stack.fraction > 0) return true;
+    try {
+      const done = JSON.parse(localStorage.getItem('po_coach_workout_done')) || {};
+      if (done[datePlainKey]) return true;
+    } catch (err) {}
+    try {
+      const acts = JSON.parse(localStorage.getItem('po_coach_activities')) || [];
+      if (acts.some((a) => a && a.dateKey === datePlainKey)) return true;
+    } catch (err) {}
+    if (nutrition && nutrition.available) return true;
+    return false;
+  }
   window.ScoreLib = {
+    dayHasAnyLog,
     defaultHabitConfig,
     normalizeHabit,
     manualHabitFraction,

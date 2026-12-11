@@ -440,6 +440,8 @@ document.addEventListener('DOMContentLoaded', function () {
       { key: 'dailyStack', c: stack },
     ], weights);
     const habitPct = manual.possible > 0 ? Math.round((manual.earned / manual.possible) * 100) : null;
+    // NULO day (nothing registered) -> null score: a gap in the line, not a low point.
+    if (!ScoreLib.dayHasAnyLog(dk, dk, entriesByDate, nutrition, stack)) return { score: null, habitPct, nulo: true };
     return { score, habitPct };
   }
   // Total network calls for the whole range, matching main.html's own
@@ -465,7 +467,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const data = results.map((r) => r.score);
     renderChart('scoreTrendChart', dates.map(shortLabel), [{ label: "Today's Score", data }]);
     const loggedCount = data.filter((v) => v != null).length;
-    $('scoreTrendSub').textContent = loggedCount ? (loggedCount + ' of ' + dates.length + ' days scored') : 'Not enough data to score any day in this range';
+    const nuloCount = results.filter((r) => r.nulo).length;
+    $('scoreTrendSub').textContent = (loggedCount ? (loggedCount + ' of ' + dates.length + ' days scored') : 'Not enough data to score any day in this range') + (nuloCount ? ' · ' + nuloCount + ' NULO (nothing logged)' : '');
 
     const habitData = results.map((r) => r.habitPct);
     renderChart('habitsTrendChart', dates.map(shortLabel), [{ label: 'Habits %', data: habitData }]);

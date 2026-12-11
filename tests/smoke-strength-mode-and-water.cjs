@@ -99,6 +99,33 @@ function extractConst(src, name) {
 
   check('topbar bleeds to the screen edges', topbar.includes('function bleedTopbar()') && /injectBackButton\(\);\n    bleedTopbar\(\);/.test(topbar));
 
+  // NULO days (score-lib dayHasAnyLog)
+  const store = {};
+  const ssb = { window: {}, localStorage: { getItem: (k) => (k in store ? store[k] : null) } };
+  vm.createContext(ssb);
+  vm.runInContext('const DayLib = {};\n' + fs.readFileSync(path.join(ROOT, 'score-lib.js'), 'utf8'), ssb);
+  const has = ssb.window.ScoreLib.dayHasAnyLog;
+  const D = '2026-12-11';
+  check('nothing logged -> NULO', has(D, D, {}, { available: false }, { available: true, fraction: 0 }) === false);
+  check('a habit answer -> logged', has(D, D, { [D]: { h1: { value: 1 } } }, null, null) === true);
+  store.po_water_v1 = JSON.stringify({ logs: { [D]: 0 } });
+  check('water at 0 is still NULO', has(D, D, {}, null, null) === false);
+  store.po_water_v1 = JSON.stringify({ logs: { [D]: 2 } });
+  check('water > 0 -> logged', has(D, D, {}, null, null) === true);
+  delete store.po_water_v1;
+  check('a Daily Stack dose -> logged', has(D, D, {}, null, { available: true, fraction: 0.33 }) === true);
+  store.po_coach_activities = JSON.stringify([{ dateKey: D, activityTypeId: 'indoor_cycling' }]);
+  check('an activity that day -> logged', has(D, D, {}, null, null) === true);
+  delete store.po_coach_activities;
+  store.po_coach_workout_done = JSON.stringify({ [D]: true });
+  check('workout done -> logged', has(D, D, {}, null, null) === true);
+  delete store.po_coach_workout_done;
+  check('Cronometer food -> logged', has(D, D, {}, { available: true, fraction: 0.5 }, null) === true);
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'main.html'), 'utf8');
+  check('main shows NULO and keeps NULO days out of the week', mainSrc.includes("today.nulo ? 'NULO'") && mainSrc.includes('ScoreLib.dayHasAnyLog(dk, dPlain'));
+  const trendsSrc = fs.readFileSync(path.join(ROOT, 'trends.html'), 'utf8');
+  check('trends leaves NULO days as gaps', trendsSrc.includes('return { score: null, habitPct, nulo: true }'));
+
   console.log(failed ? '\n' + failed + ' FAILED' : '\nALL PASS');
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('FAIL: crashed -> ' + e.stack); process.exit(1); });

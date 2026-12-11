@@ -1101,6 +1101,7 @@ body {
   align-items: center; justify-content: center;
 }
 .score-hero-ring-num { font-size: 26px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.score-hero-ring-num.is-nulo { font-size: 17px; letter-spacing: 0.04em; color: var(--text-tertiary); }
 .score-hero-ring-label { font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-tertiary); }
 .score-hero-side { flex: 1; min-width: 0; }
 .score-hero-title { font-size: 17px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
@@ -4770,8 +4771,9 @@ document.addEventListener('DOMContentLoaded', function () {
       { key: 'water', c: water },
       { key: 'dailyStack', c: stack },
     ], weights);
+    const nulo = !ScoreLib.dayHasAnyLog(dateActiveKey, datePlainKey, entriesByDate, nutrition, stack);
 
-    return { score, manual, habits, nutrition, strength, cardio, training, water, stack, weights };
+    return { score: nulo ? null : score, nulo, manual, habits, nutrition, strength, cardio, training, water, stack, weights };
   }
 
   // ---------- render: hero ring ----------
@@ -4829,9 +4831,10 @@ document.addEventListener('DOMContentLoaded', function () {
     lastResult = { habitConfig, entriesByDate, today };
     const weights = today.weights; // reused below for the weekly loop, so every day's score is computed with the SAME weights snapshot
 
-    $('scoreRingNum').textContent = today.score == null ? '—' : today.score;
+    $('scoreRingNum').textContent = today.nulo ? 'NULO' : (today.score == null ? '—' : today.score);
+    $('scoreRingNum').classList.toggle('is-nulo', !!today.nulo);
     setRing(today.score);
-    $('scoreHeroTitle').textContent = today.score == null ? 'No data yet' : (today.score >= 85 ? 'Crushing it' : today.score >= 65 ? 'Solid day' : today.score >= 40 ? 'Room to improve' : 'Rough day');
+    $('scoreHeroTitle').textContent = today.nulo ? 'Nothing logged today' : today.score == null ? 'No data yet' : (today.score >= 85 ? 'Crushing it' : today.score >= 65 ? 'Solid day' : today.score >= 40 ? 'Room to improve' : 'Rough day');
     $('scoreHeroSub').textContent = 'Tap for breakdown';
 
     const flagsEl = $('scoreHeroFlags');
@@ -4886,7 +4889,8 @@ document.addEventListener('DOMContentLoaded', function () {
         { key: 'water', c: water },
         { key: 'dailyStack', c: stack },
       ], weights);
-      if (dayScore != null) dayScores.push(dayScore);
+      // NULO day (nothing registered) -> no score, left out of the average.
+      if (dayScore != null && ScoreLib.dayHasAnyLog(dk, dPlain, entriesByDate, nutrition, stack)) dayScores.push(dayScore);
     }
 
     let weeklyScore = null;
