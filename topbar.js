@@ -877,11 +877,11 @@ body {
   // left sidebar (76px, see the min-width:1024px rule) stays the left edge.
   function bleedTopbar() {
     const t = document.getElementById('topbar');
-    if (!t) return;
+    if (!t || typeof t.getBoundingClientRect !== 'function') return;
     t.style.marginLeft = '0px';
     t.style.marginRight = '0px';
     const r = t.getBoundingClientRect();
-    const sidebar = window.matchMedia('(min-width: 1024px)').matches ? 76 : 0;
+    const sidebar = (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches) ? 76 : 0;
     const vw = document.documentElement.clientWidth;
     const left = Math.max(0, Math.round(r.left - sidebar));
     const right = Math.max(0, Math.round(vw - r.right));
