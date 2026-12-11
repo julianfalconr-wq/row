@@ -124,7 +124,7 @@ function extractConst(src, name) {
   check('Cronometer row with 0 kcal (only WHOOP data) -> NULO', has(D, D, {}, { available: true, fraction: 0.1, energyKcal: 0 }, null) === false);
   check('Cronometer 650 kcal -> logged', has(D, D, {}, { available: true, fraction: 0.4, energyKcal: 650 }, null) === true);
   const mainSrc = fs.readFileSync(path.join(ROOT, 'main.html'), 'utf8');
-  check('main shows NULO and keeps NULO days out of the week', mainSrc.includes("today.nulo ? 'NULO'") && mainSrc.includes('ScoreLib.dayHasAnyLog(dk, dPlain'));
+  check('main shows NULO and keeps NULO days out of the week', mainSrc.includes("today.nulo ? '—'") && mainSrc.includes('ScoreLib.dayHasAnyLog(dk, dPlain'));
   const trendsSrc = fs.readFileSync(path.join(ROOT, 'trends.html'), 'utf8');
   check('trends leaves NULO days as gaps', trendsSrc.includes('return { score: null, habitPct, nulo: true }'));
 

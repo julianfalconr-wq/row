@@ -468,7 +468,7 @@ document.addEventListener('DOMContentLoaded', function () {
     renderChart('scoreTrendChart', dates.map(shortLabel), [{ label: "Today's Score", data }]);
     const loggedCount = data.filter((v) => v != null).length;
     const nuloCount = results.filter((r) => r.nulo).length;
-    $('scoreTrendSub').textContent = (loggedCount ? (loggedCount + ' of ' + dates.length + ' days scored') : 'Not enough data to score any day in this range') + (nuloCount ? ' · ' + nuloCount + ' NULO (nothing logged)' : '');
+    $('scoreTrendSub').textContent = (loggedCount ? (loggedCount + ' of ' + dates.length + ' days scored') : 'Not enough data to score any day in this range') + (nuloCount ? ' · ' + nuloCount + ' with nothing logged' : '');
 
     const habitData = results.map((r) => r.habitPct);
     renderChart('habitsTrendChart', dates.map(shortLabel), [{ label: 'Habits %', data: habitData }]);
