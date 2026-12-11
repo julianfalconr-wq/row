@@ -49,6 +49,28 @@ function extractConst(src, name) {
   check('kind push still resolves', sb.res(days, 'push') === 'Push');
   check('auto still resolves to null', sb.res(days, 'auto') === null);
 
+  // recovery picker + weekday rotation
+  const g2 = {};
+  vm.createContext(g2);
+  vm.runInContext([
+    extractConst(gym, 'STRENGTH_MODE_WEEKDAYS'), extractFn(gym, 'weeklyRotationFromRhythm'), extractFn(gym, 'mondayKeyOf'),
+    'let routineRecoveryPct = null; let routineRecoveryRequested = true; const state = { logs: {} };',
+    extractFn(gym, 'routineDoneRecently'), extractFn(gym, 'pickRoutineByRecovery'),
+    'this.rot = weeklyRotationFromRhythm; this.mon = mondayKeyOf; this.pick = pickRoutineByRecovery; this.setPct = (p) => { routineRecoveryPct = p; }; this.st = state;',
+  ].join('\n'), g2);
+  const rot = g2.rot(fb);
+  check('fullbody rotation follows the rhythm (Mon/Wed/Sat)', JSON.stringify(rot) === JSON.stringify(['Full Body', 'Rest', 'Full Body', 'Rest', 'Rest', 'Full Body', 'Rest']));
+  check('mondayKeyOf (Fri 2026-12-11 -> Mon 2026-12-07)', g2.mon('2026-12-11') === '2026-12-07');
+  const RA = { id: 'a', name: 'A', recoveryTier: 'green', exercises: [{ exerciseId: 'x1' }] };
+  const RB = { id: 'b', name: 'B', recoveryTier: 'yellow', exercises: [{ exerciseId: 'x2' }] };
+  const RC = { id: 'c', name: 'C', recoveryTier: 'red', exercises: [{ exerciseId: 'x3' }] };
+  g2.setPct(80); check('green recovery -> A', g2.pick([RA, RB, RC]).routine.id === 'a');
+  g2.setPct(50); check('yellow recovery -> B + drop-a-set tip', g2.pick([RA, RB, RC]).routine.id === 'b' && /drop 1 set/.test(g2.pick([RA, RB, RC]).tip));
+  g2.setPct(20); check('red recovery -> C', g2.pick([RA, RB, RC]).routine.id === 'c');
+  g2.st.logs.x1 = [{ routineId: 'a', date: new Date().toISOString(), reps: 5, weight: 40 }];
+  g2.setPct(80); check('green but A done this week -> B', g2.pick([RA, RB, RC]).routine.id === 'b');
+  g2.setPct(null); check('no WHOOP -> first not done recently', g2.pick([RA, RB, RC]).routine.id === 'b');
+
   // server + training accept the new kind
   const sync = fs.readFileSync(path.join(ROOT, 'api', 'sync-state.js'), 'utf8');
   check('sync-state accepts fullbody', /STRENGTH_KINDS = \[[^\]]*'fullbody'/.test(sync));

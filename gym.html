@@ -3404,6 +3404,23 @@ img, video, canvas, svg { max-width: 100%; }
     });
     return changed ? next : null;
   }
+  // Full Body mode: a 7-entry Mon..Sun rotation built from the weekly
+  // rhythm (a day with a strength entry -> 'Full Body', else 'Rest'),
+  // anchored on this week's Monday, so Training's day pill matches the
+  // rhythm instead of a plain every-other-day cycle.
+  function weeklyRotationFromRhythm(rhythm) {
+    if (!rhythm || typeof rhythm !== 'object') return null;
+    const rot = STRENGTH_MODE_WEEKDAYS.map((d) => (Array.isArray(rhythm[d]) && rhythm[d].some((e) => e && e.discipline === 'strength')) ? 'Full Body' : 'Rest');
+    return rot.indexOf('Full Body') === -1 ? null : rot;
+  }
+  function mondayKeyOf(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+    if (!m) return key;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const p = (n) => (n < 10 ? '0' : '') + n;
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
   async function setStrengthMode(mode) {
     if (mode !== 'ppl' && mode !== 'fullbody') return;
     if (mode === currentStrengthMode() && !(mode === 'fullbody' && !state.days.some((d) => strengthModeNorm(d.name) === 'fullbody'))) return;
@@ -3430,6 +3447,14 @@ img, video, canvas, svg { max-width: 100%; }
       const r = await fetch('/api/sync-state?resource=weekly-rhythm', { headers: { 'x-dashboard-secret': secret } });
       const j = await r.json();
       const next = rhythmForStrengthMode(j && j.ok ? j.rhythm : null, mode);
+      if (mode === 'fullbody') {
+        const rot = weeklyRotationFromRhythm(next || (j && j.ok ? j.rhythm : null));
+        if (rot) {
+          state.splitRotation = rot;
+          state.splitAnchor = { date: mondayKeyOf(DayLib.effectiveDateKey()), index: 0 };
+          saveState(); renderAll(); renderStrengthMode();
+        }
+      }
       if (!next) return;
       const w = await fetch('/api/sync-state?resource=weekly-rhythm', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-dashboard-secret': secret },
@@ -3562,6 +3587,53 @@ img, video, canvas, svg { max-width: 100%; }
     if (dayNames.length) parts.push(dayNames.join(', '));
     return parts.join(' · ');
   }
+  // Recovery-based pick among several routines linked to today's day
+  // (the Full Body A/B/C set): each routine may carry recoveryTier
+  // 'green' | 'yellow' | 'red' (how much readiness it needs). WHOOP
+  // Recovery >= 67 -> green first, 34-66 -> yellow first (never green),
+  // < 34 -> red only. Within the allowed tiers a routine already done in
+  // the last 5 days is skipped, so the week rotates A -> B -> C.
+  // No WHOOP / no data -> first one not done recently.
+  let routineRecoveryPct = null;
+  let routineRecoveryRequested = false;
+  function routineDoneRecently(r, days) {
+    const cutoff = new Date(); cutoff.setHours(0, 0, 0, 0); cutoff.setDate(cutoff.getDate() - days);
+    const ids = new Set((r.exercises || []).map((x) => x.exerciseId));
+    return Object.keys(state.logs || {}).some((exId) => ids.has(exId) && (state.logs[exId] || []).some((l) => l && l.routineId === r.id && l.date && new Date(l.date) >= cutoff));
+  }
+  function pickRoutineByRecovery(list) {
+    if (list.length > 1 && !routineRecoveryRequested) {
+      routineRecoveryRequested = true;
+      const ask = () => {
+        if (typeof window.PoWhoopTrend !== 'function') return false;
+        window.PoWhoopTrend(3).then((t) => {
+          const pct = t && t.today && t.today.recoveryPct;
+          if (pct != null) { routineRecoveryPct = pct; renderRoutines(); }
+        }).catch(() => {});
+        return true;
+      };
+      if (!ask()) setTimeout(ask, 1500);
+    }
+    const pct = routineRecoveryPct;
+    const tierOf = (r) => r.recoveryTier || 'green';
+    let order = null; let label = '';
+    if (pct != null) {
+      if (pct >= 67) { order = ['green', 'yellow', 'red']; label = 'green'; }
+      else if (pct >= 34) { order = ['yellow', 'red']; label = 'yellow'; }
+      else { order = ['red']; label = 'red'; }
+    }
+    let candidates = list.slice();
+    if (order) {
+      const ranked = [];
+      order.forEach((tier) => list.forEach((r) => { if (tierOf(r) === tier) ranked.push(r); }));
+      if (ranked.length) candidates = ranked;
+    }
+    const fresh = candidates.filter((r) => !routineDoneRecently(r, 5));
+    const routine = fresh[0] || candidates[0];
+    const why = pct != null ? ('Recovery ' + pct + '% (' + label + ') → ') : '';
+    const tip = (label === 'yellow' && tierOf(routine) !== 'red') ? ' · drop 1 set per exercise' : '';
+    return { routine, why, tip };
+  }
   function renderRoutines() {
     // Suggestion banner keys off todaySplit() (today's ACTUAL rotation
     // day) — independent of whichever day the Filters section happens
@@ -3572,8 +3644,9 @@ img, video, canvas, svg { max-width: 100%; }
     const sugEl = $('routineSuggestion');
     if (suggested.length) {
       sugEl.style.display = 'flex';
-      $('routineSuggestionText').textContent = 'Today is ' + todayDay.name + ' — try "' + suggested[0].name + '"' + (suggested.length > 1 ? ' (+' + (suggested.length - 1) + ' more)' : '');
-      $('routineSuggestionStartBtn').onclick = () => openRoutineRunner(suggested[0].id);
+      const pick = pickRoutineByRecovery(suggested);
+      $('routineSuggestionText').textContent = 'Today is ' + todayDay.name + ' — ' + pick.why + 'try "' + pick.routine.name + '"' + pick.tip + (suggested.length > 1 ? ' (+' + (suggested.length - 1) + ' more)' : '');
+      $('routineSuggestionStartBtn').onclick = () => openRoutineRunner(pick.routine.id);
     } else {
       sugEl.style.display = 'none';
     }
@@ -6381,6 +6454,9 @@ img, video, canvas, svg { max-width: 100%; }
       return { connected: true, today: null, recentRecovery: [], recentStrain: [] }; // token exists but fetch failed
     }
   }
+  // Read by the first script's Full Body routine picker (renderRoutines).
+  window.PoWhoopTrend = fetchWhoopTrend;
+
 
   // ============================================================
   // THIS WEEK'S OBJECTIVES — api/training.js?mode=plan
