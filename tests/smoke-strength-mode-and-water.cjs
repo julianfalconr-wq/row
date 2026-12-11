@@ -75,6 +75,8 @@ function extractConst(src, name) {
   check('local settings win', merged.unit === 'glass' && merged.profile.weightKg === 68);
   check('pill pulls the cloud copy on boot', /render\(\);\n    pullWaterFromSupabase\(\);/.test(topbar));
 
+  check('topbar bleeds to the screen edges', topbar.includes('function bleedTopbar()') && /injectBackButton\(\);\n    bleedTopbar\(\);/.test(topbar));
+
   console.log(failed ? '\n' + failed + ' FAILED' : '\nALL PASS');
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('FAIL: crashed -> ' + e.stack); process.exit(1); });

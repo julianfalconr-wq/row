@@ -864,6 +864,29 @@ body {
     });
     document.body.classList.add('has-bottombar');
     injectBackButton();
+    bleedTopbar();
+    window.addEventListener('resize', bleedTopbar);
+    window.addEventListener('load', bleedTopbar);
+  }
+
+  // BUG FIX (reported) — the topbar is body's first child, so on every
+  // page whose body has side padding (plan.html: 0 20px) the dark bar
+  // stopped 20px short of both screen edges. Pull it out to the edges
+  // with negative margins measured from where it actually sits, so it
+  // works whatever padding / max-width each page uses. On desktop the
+  // left sidebar (76px, see the min-width:1024px rule) stays the left edge.
+  function bleedTopbar() {
+    const t = document.getElementById('topbar');
+    if (!t) return;
+    t.style.marginLeft = '0px';
+    t.style.marginRight = '0px';
+    const r = t.getBoundingClientRect();
+    const sidebar = window.matchMedia('(min-width: 1024px)').matches ? 76 : 0;
+    const vw = document.documentElement.clientWidth;
+    const left = Math.max(0, Math.round(r.left - sidebar));
+    const right = Math.max(0, Math.round(vw - r.right));
+    t.style.marginLeft = left ? (-left) + 'px' : '';
+    t.style.marginRight = right ? (-right) + 'px' : '';
   }
 
   function injectChat() {
