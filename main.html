@@ -3410,7 +3410,9 @@ document.addEventListener('DOMContentLoaded', function () {
   // 'auto'/unset, or when nothing matches.
   function resolveRhythmStrengthDayTypeMain(days, kind) {
     if (!kind || kind === 'auto') return null;
-    const matched = days.find((d) => (d.name || '').toLowerCase() === kind.toLowerCase());
+    // Spaces/hyphens ignored so the kind 'fullbody' matches a day named "Full Body".
+    const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const matched = days.find((d) => norm(d.name) === norm(kind));
     return matched ? matched.name : null;
   }
   // rhythm (optional) — the full weekly rhythm object. A TYPED
@@ -5402,7 +5404,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // custom 5th day type) simply isn't offered here, same as before —
   // this picker was never meant to be a complete editor for every
   // possible day-type name, just these four plus "let the rotation decide".
-  const RHYTHM_STRENGTH_KINDS = [['auto', 'Auto'], ['push', 'Push'], ['pull', 'Pull'], ['legs', 'Legs'], ['explosive', 'Explosive']];
+  const RHYTHM_STRENGTH_KINDS = [['auto', 'Auto'], ['push', 'Push'], ['pull', 'Pull'], ['legs', 'Legs'], ['explosive', 'Explosive'], ['fullbody', 'Full Body']];
   // Two renames, both backward-compatible: a cardio 'endurance' ->
   // 'long', and a strength entry's old placeholder kind 'strength' ->
   // 'auto'. Neither crashes or gets silently dropped — applied once,
@@ -5425,7 +5427,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // strength-side equivalent — real leg load) all count as hard for
   // the back-to-back-hard-days flag and the low-recovery downgrade
   // rule (see api/training.js's own RHYTHM_HARD_KINDS comment).
-  const RHYTHM_HARD_KINDS = new Set(['interval', 'long', 'pace', 'legs', 'explosive']);
+  const RHYTHM_HARD_KINDS = new Set(['interval', 'long', 'pace', 'legs', 'explosive', 'fullbody']);
 
   async function fetchWeeklyRhythm() {
     const secret = getSecret();
@@ -5643,7 +5645,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const RUN_LEG_LOAD_KINDS = new Set(['interval', 'long', 'pace']);
     GS_WEEKDAY_KEYS.forEach((day, i) => {
       const entries = rhythm[day] || [];
-      const hasLegStrength = entries.some((e) => e.discipline === 'strength' && (e.kind === 'legs' || e.kind === 'explosive'));
+      const hasLegStrength = entries.some((e) => e.discipline === 'strength' && (e.kind === 'legs' || e.kind === 'explosive' || e.kind === 'fullbody'));
       if (!hasLegStrength) return;
       if (entries.some((e) => e.discipline === 'run' && RUN_LEG_LOAD_KINDS.has(e.kind))) {
         dayFlags[day] = (dayFlags[day] || []).concat(['Leg-load conflict: a hard run session the same day as legs/explosive strength']);

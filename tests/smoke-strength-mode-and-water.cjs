@@ -1,0 +1,80 @@
+// Strength split mode (PPL / Full Body) + the topbar water pill's cloud merge.
+//   node tests/smoke-strength-mode-and-water.cjs
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const ROOT = path.join(__dirname, '..');
+let failed = 0;
+const check = (name, cond, extra) => { if (cond) console.log('PASS: ' + name); else { failed++; console.log('FAIL: ' + name + (extra ? ' -> ' + extra : '')); } };
+function extractFn(src, name) {
+  const start = src.indexOf('function ' + name + '(');
+  if (start === -1) throw new Error('missing function ' + name);
+  let depth = 0;
+  for (let j = src.indexOf('{', start); j < src.length; j++) {
+    if (src[j] === '{') depth++;
+    else if (src[j] === '}') { depth--; if (depth === 0) return src.slice(start, j + 1); }
+  }
+  throw new Error('unterminated ' + name);
+}
+function extractConst(src, name) {
+  const start = src.indexOf('const ' + name + ' =');
+  if (start === -1) throw new Error('missing const ' + name);
+  return src.slice(start, src.indexOf(';', start) + 1);
+}
+(async () => {
+  const gym = fs.readFileSync(path.join(ROOT, 'gym.html'), 'utf8');
+  const sb = {};
+  vm.createContext(sb);
+  vm.runInContext([
+    extractConst(gym, 'STRENGTH_MODE_PPL_KINDS'), extractConst(gym, 'STRENGTH_MODE_WEEKDAYS'),
+    extractFn(gym, 'rhythmForStrengthMode'), extractFn(gym, 'resolveRhythmStrengthDayType'),
+    'this.r = rhythmForStrengthMode; this.res = resolveRhythmStrengthDayType;',
+  ].join('\n'), sb);
+  const rhythm = {
+    monday: [{ discipline: 'strength', kind: 'auto', note: 'Full body' }, { discipline: 'bike', kind: 'interval', km: 20 }],
+    wednesday: [{ discipline: 'run', kind: 'easy' }, { discipline: 'strength', kind: 'auto' }],
+    saturday: [{ discipline: 'strength', kind: 'auto' }],
+    longRunCapKm: 15,
+  };
+  const fb = sb.r(rhythm, 'fullbody');
+  check('fullbody: every strength entry becomes fullbody', ['monday', 'wednesday', 'saturday'].every((d) => fb[d].find((e) => e.discipline === 'strength').kind === 'fullbody'));
+  check('fullbody: cardio entries untouched', fb.monday[1].kind === 'interval' && fb.wednesday[0].kind === 'easy');
+  check('fullbody: week-level settings kept', fb.longRunCapKm === 15);
+  const ppl = sb.r(fb, 'ppl');
+  check('ppl: Mon push, Wed pull, Sat legs', ppl.monday[0].kind === 'push' && ppl.wednesday[1].kind === 'pull' && ppl.saturday[0].kind === 'legs');
+  check('ppl: the "Full body" note is dropped', ppl.monday[0].note === undefined);
+  check('no change -> null (nothing to save)', sb.r(fb, 'fullbody') === null);
+  const days = [{ id: 'push', name: 'Push' }, { id: 'd_fb', name: 'Full Body' }];
+  check('kind fullbody resolves to the "Full Body" day', sb.res(days, 'fullbody') === 'Full Body');
+  check('kind push still resolves', sb.res(days, 'push') === 'Push');
+  check('auto still resolves to null', sb.res(days, 'auto') === null);
+
+  // server + training accept the new kind
+  const sync = fs.readFileSync(path.join(ROOT, 'api', 'sync-state.js'), 'utf8');
+  check('sync-state accepts fullbody', /STRENGTH_KINDS = \[[^\]]*'fullbody'/.test(sync));
+  const training = fs.readFileSync(path.join(ROOT, 'api', 'training.js'), 'utf8');
+  check('training accepts fullbody', /RHYTHM_STRENGTH_KIND_VALUES = \[[^\]]*'fullbody'/.test(training));
+  const tsb = {};
+  vm.createContext(tsb);
+  vm.runInContext('const BACKSTOP_DISCIPLINE_PATTERNS = { strength: /strength|full|push|pull|legs/i };\n' + extractFn(training, 'clauseMatchesDescriptor') + '\nthis.m = clauseMatchesDescriptor;', tsb);
+  check('a "Full Body strength" clause matches kind fullbody', tsb.m('Full Body strength 45 min', 'strength', 'fullbody'));
+  check('a "Push strength" clause does not match fullbody', !tsb.m('Push strength', 'strength', 'fullbody'));
+  const main = fs.readFileSync(path.join(ROOT, 'main.html'), 'utf8');
+  check('rhythm editor offers Full Body', main.includes("['fullbody', 'Full Body']"));
+  check('gym has the split mode toggle', gym.includes('id="strengthModeRow"') && gym.includes('data-mode="fullbody"'));
+
+  // topbar water merge
+  const topbar = fs.readFileSync(path.join(ROOT, 'topbar.js'), 'utf8');
+  const wsb = {};
+  vm.createContext(wsb);
+  vm.runInContext(extractFn(topbar, 'mergeWaterStates') + '\nthis.m = mergeWaterStates;', wsb);
+  const remote = { unit: 'bottle', profile: { weightKg: 68 }, logs: { '2026-12-11': 3, '2026-12-10': 5 } };
+  check('no local copy -> the cloud copy is used', wsb.m(null, remote) === remote);
+  const merged = wsb.m({ unit: 'glass', logs: { '2026-12-11': 4 } }, remote);
+  check('logs merge by the larger count per day', merged.logs['2026-12-11'] === 4 && merged.logs['2026-12-10'] === 5);
+  check('local settings win', merged.unit === 'glass' && merged.profile.weightKg === 68);
+  check('pill pulls the cloud copy on boot', /render\(\);\n    pullWaterFromSupabase\(\);/.test(topbar));
+
+  console.log(failed ? '\n' + failed + ' FAILED' : '\nALL PASS');
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log('FAIL: crashed -> ' + e.stack); process.exit(1); });

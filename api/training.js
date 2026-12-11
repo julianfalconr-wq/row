@@ -596,6 +596,7 @@ function describeRhythmEntryForToday(entry, todayLayoutEntry) {
     // already uses elsewhere — never "Strength Push". 'auto' (or
     // unset) shows the generic "Strength", same as before this day-
     // type feature existed.
+    if (entry.kind === 'fullbody') return 'Full Body';
     return (entry.kind && entry.kind !== 'auto') ? (entry.kind.charAt(0).toUpperCase() + entry.kind.slice(1)) : 'Strength';
   }
   const disc = entry.discipline.charAt(0).toUpperCase() + entry.discipline.slice(1);
@@ -647,6 +648,8 @@ function clauseMatchesDescriptor(clause, discipline, kind) {
   const disciplinePattern = BACKSTOP_DISCIPLINE_PATTERNS[discipline];
   if (!disciplinePattern || !disciplinePattern.test(clause)) return false;
   if (!kind || kind === 'auto') return true;
+  // 'fullbody' is written by the model as "Full Body" / "full-body".
+  if (kind === 'fullbody') return /\bfull[\s-]?body\b/i.test(clause);
   return new RegExp('\\b' + kind + '\\b', 'i').test(clause);
 }
 // The model's own convention is "+"-joined clauses (buildTodaySystemPrompt's
@@ -1416,7 +1419,7 @@ const RHYTHM_CARDIO_KIND_VALUES = ['easy', 'interval', 'long', 'technique', 'pac
 // (case-insensitively) against gym.html's own state.days — never a
 // fixed id, since a day added via "+ Add day" gets a timestamp-based
 // one.
-const RHYTHM_STRENGTH_KIND_VALUES = ['auto', 'push', 'pull', 'legs', 'explosive'];
+const RHYTHM_STRENGTH_KIND_VALUES = ['auto', 'push', 'pull', 'legs', 'explosive', 'fullbody'];
 function rhythmKindValuesFor(discipline) {
   return discipline === 'strength' ? RHYTHM_STRENGTH_KIND_VALUES : RHYTHM_CARDIO_KIND_VALUES;
 }
@@ -1587,7 +1590,7 @@ function splitRhythmSessionsFixedGrowth(entries, firstWeekKm, weekKm, cap, minSe
 // as hard for the back-to-back-hard-days flag and the low-recovery
 // downgrade rule. 'push'/'pull'/'auto' do not (upper-body work, or
 // whatever the rotation already decided, isn't assumed demanding).
-const RHYTHM_HARD_KINDS = new Set(['interval', 'long', 'pace', 'legs', 'explosive']);
+const RHYTHM_HARD_KINDS = new Set(['interval', 'long', 'pace', 'legs', 'explosive', 'fullbody']);
 function rhythmHasAnyEntries(rhythm) {
   return !!(rhythm && typeof rhythm === 'object' && RHYTHM_WEEKDAY_ORDER.some((wd) => Array.isArray(rhythm[wd]) && rhythm[wd].length));
 }

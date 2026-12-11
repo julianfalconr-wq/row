@@ -1944,6 +1944,22 @@ img, video, canvas, svg { max-width: 100%; }
     <span class="po-day-sep">·</span>
     <span class="po-day-split" id="dayPillSplit">—</span>
   </button>
+  <!-- Strength split mode: Push/Pull/Legs or Full Body. Switching swaps
+       the split rotation (each mode remembers its own) and retypes the
+       weekly rhythm's strength days; see setStrengthMode(). -->
+  <style>
+    .strength-mode-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+    .strength-mode-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+    .strength-mode-btn{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:transparent;color:inherit;cursor:pointer}
+    .strength-mode-btn.active{background:rgba(94,234,212,.16);border-color:rgba(94,234,212,.6)}
+    .strength-mode-status{font-size:12px;opacity:.6}
+  </style>
+  <div class="strength-mode-row" id="strengthModeRow" role="group" aria-label="Strength split">
+    <span class="strength-mode-label">Split</span>
+    <button type="button" class="strength-mode-btn" data-mode="ppl">Push / Pull / Legs</button>
+    <button type="button" class="strength-mode-btn" data-mode="fullbody">Full Body</button>
+    <span class="strength-mode-status" id="strengthModeStatus"></span>
+  </div>
 
   <!-- ROUTINES — named, reusable workout templates with planned
        sets/reps/weight per exercise, optionally linked to one or more
@@ -3347,6 +3363,88 @@ img, video, canvas, svg { max-width: 100%; }
   // ============================================================
   let rotDraft = null;          // working copy while modal is open
   let rotDraftTodayIdx = 0;     // which entry IS today in the draft
+
+  // ============================================================
+  // STRENGTH SPLIT MODE — 'ppl' (Push/Pull/Legs, the default) or
+  // 'fullbody'. Each mode keeps its own split rotation in
+  // state.rotationByMode, so switching back restores what was there.
+  // Full Body mode makes sure a real "Full Body" day type exists (empty,
+  // built out like any other day) and retypes every strength entry of
+  // the weekly rhythm to 'fullbody'; PPL mode retypes them, in Mon→Sun
+  // order, to push, pull, legs, explosive (any further one: auto).
+  // ============================================================
+  const STRENGTH_MODE_DEFAULT_ROTATION = { ppl: ['Push', 'Pull', 'Legs', 'Rest'], fullbody: ['Full Body', 'Rest'] };
+  const STRENGTH_MODE_PPL_KINDS = ['push', 'pull', 'legs', 'explosive'];
+  const STRENGTH_MODE_WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  function strengthModeNorm(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function currentStrengthMode() { return state.strengthMode === 'fullbody' ? 'fullbody' : 'ppl'; }
+  function renderStrengthMode() {
+    const row = document.getElementById('strengthModeRow');
+    if (!row) return;
+    row.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === currentStrengthMode()));
+  }
+  // Pure: the weekly rhythm with every strength entry retyped for `mode`.
+  function rhythmForStrengthMode(rhythm, mode) {
+    if (!rhythm || typeof rhythm !== 'object') return null;
+    const next = Object.assign({}, rhythm);
+    let n = 0;
+    let changed = false;
+    STRENGTH_MODE_WEEKDAYS.forEach((wd) => {
+      if (!Array.isArray(rhythm[wd])) return;
+      next[wd] = rhythm[wd].map((e) => {
+        if (!e || e.discipline !== 'strength') return e;
+        const kind = mode === 'fullbody' ? 'fullbody' : (STRENGTH_MODE_PPL_KINDS[n] || 'auto');
+        n++;
+        const out = Object.assign({}, e, { kind });
+        if (mode === 'fullbody') out.note = 'Full body';
+        else if (/^full body$/i.test(out.note || '')) delete out.note;
+        if (out.kind !== e.kind || out.note !== e.note) changed = true;
+        return out;
+      });
+    });
+    return changed ? next : null;
+  }
+  async function setStrengthMode(mode) {
+    if (mode !== 'ppl' && mode !== 'fullbody') return;
+    if (mode === currentStrengthMode() && !(mode === 'fullbody' && !state.days.some((d) => strengthModeNorm(d.name) === 'fullbody'))) return;
+    const prev = currentStrengthMode();
+    state.rotationByMode = Object.assign({}, state.rotationByMode || {});
+    if (prev !== mode) state.rotationByMode[prev] = (state.splitRotation || []).slice();
+    if (mode === 'fullbody' && !state.days.some((d) => strengthModeNorm(d.name) === 'fullbody')) {
+      state.days.push({ id: 'd_fullbody_' + Date.now().toString(36), name: 'Full Body' });
+    }
+    if (prev !== mode) {
+      const saved = state.rotationByMode[mode];
+      state.splitRotation = (Array.isArray(saved) && saved.length) ? saved.slice() : STRENGTH_MODE_DEFAULT_ROTATION[mode].slice();
+      state.splitAnchor = { date: DayLib.effectiveDateKey(), index: 0 };
+    }
+    state.strengthMode = mode;
+    saveState();
+    renderAll();
+    renderStrengthMode();
+    const statusEl = document.getElementById('strengthModeStatus');
+    let secret = '';
+    try { secret = localStorage.getItem('dashboard:secret') || ''; } catch (e) {}
+    if (!secret) return;
+    try {
+      const r = await fetch('/api/sync-state?resource=weekly-rhythm', { headers: { 'x-dashboard-secret': secret } });
+      const j = await r.json();
+      const next = rhythmForStrengthMode(j && j.ok ? j.rhythm : null, mode);
+      if (!next) return;
+      const w = await fetch('/api/sync-state?resource=weekly-rhythm', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-dashboard-secret': secret },
+        body: JSON.stringify({ rhythm: next }),
+      });
+      const wj = await w.json();
+      if (statusEl) statusEl.textContent = (wj && wj.ok) ? 'Weekly rhythm updated' : 'Could not update the weekly rhythm';
+    } catch (e) {
+      if (statusEl) statusEl.textContent = 'Could not update the weekly rhythm';
+    }
+  }
+  document.querySelectorAll('#strengthModeRow [data-mode]').forEach((b) => {
+    b.addEventListener('click', () => { setStrengthMode(b.dataset.mode); });
+  });
+  renderStrengthMode();
 
   function openRotationModal() {
     rotDraft = (state.splitRotation || []).slice();
@@ -6637,6 +6735,7 @@ img, video, canvas, svg { max-width: 100%; }
     if (s.discipline === 'strength') {
       const dayType = resolveRhythmStrengthDayType(days || [], s.kind);
       if (dayType) return dayType;
+      if (s.kind === 'fullbody') return 'Full Body';
       return (s.kind && s.kind !== 'auto') ? (s.kind.charAt(0).toUpperCase() + s.kind.slice(1)) : 'Strength';
     }
     const disc = s.activityName || (s.discipline.charAt(0).toUpperCase() + s.discipline.slice(1));
@@ -7888,7 +7987,7 @@ img, video, canvas, svg { max-width: 100%; }
   // Mirrors api/training.js/main.html's own RHYTHM_HARD_KINDS exactly
   // (not previously duplicated in gym.html at all -- this phase is the
   // first thing in this file that needs "is this kind hard" awareness).
-  const REBALANCE_HARD_KINDS = new Set(['interval', 'long', 'pace', 'legs', 'explosive']);
+  const REBALANCE_HARD_KINDS = new Set(['interval', 'long', 'pace', 'legs', 'explosive', 'fullbody']);
 
   // Mirrors api/training.js's RHYTHM_DISCIPLINE_TO_RESTRICTION_SCOPE
   // exactly -- restriction scopes are "running"/"strength"/"padel"
@@ -8955,7 +9054,9 @@ img, video, canvas, svg { max-width: 100%; }
   // caller falls back to the rotation in that case).
   function resolveRhythmStrengthDayType(days, kind) {
     if (!kind || kind === 'auto') return null;
-    const matched = days.find((d) => (d.name || '').toLowerCase() === kind.toLowerCase());
+    // Spaces/hyphens ignored so the kind 'fullbody' matches a day named "Full Body".
+    const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const matched = days.find((d) => norm(d.name) === norm(kind));
     return matched ? matched.name : null;
   }
   // FEATURE (reported) — CORE (push/pull/legs, or whatever isn't

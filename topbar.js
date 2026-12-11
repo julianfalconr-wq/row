@@ -956,6 +956,49 @@ body {
       );
     } catch (e) {}
   }
+  // BUG FIX (reported, long-standing) — the water pill only ever read
+  // this device's localStorage copy of po_water_v1, which only gets
+  // filled when health.html loads it from the cloud. On any other page
+  // (or a device that hadn't opened Health recently) the pill showed
+  // "0/0" or a stale count. Pull the cloud copy once per page load
+  // (and when the tab comes back), merge it with the local one (logs:
+  // the larger count per day wins, so a drink logged on either side is
+  // never lost; everything else: local wins when present), save it
+  // locally and re-render.
+  function mergeWaterStates(local, remote) {
+    if (!remote || typeof remote !== 'object') return local;
+    if (!local || typeof local !== 'object') return remote;
+    const logs = Object.assign({}, remote.logs || {});
+    Object.keys(local.logs || {}).forEach((k) => {
+      logs[k] = Math.max(Number(logs[k]) || 0, Number(local.logs[k]) || 0);
+    });
+    return Object.assign({}, remote, local, { logs });
+  }
+  let waterPullInFlight = false;
+  async function pullWaterFromSupabase() {
+    if (waterPullInFlight) return;
+    // health.html owns po_water_v1's own cloud sync (same guard as pushWaterMergedToSupabase).
+    if (window.location.pathname.endsWith('health.html')) return;
+    if (!window.supabase || !TOPBAR_SUPABASE_URL || !TOPBAR_SUPABASE_KEY) return;
+    if (TOPBAR_SUPABASE_URL.indexOf('PASTE-') === 0) return;
+    waterPullInFlight = true;
+    try {
+      const supa = window.supabase.createClient(TOPBAR_SUPABASE_URL, TOPBAR_SUPABASE_KEY);
+      const { data } = await supa.from('app_state').select('data').eq('key', 'health').maybeSingle();
+      const remote = data && data.data && data.data.po_water_v1;
+      if (!remote || typeof remote !== 'object') return;
+      let local = null;
+      try { local = JSON.parse(localStorage.getItem('po_water_v1')); } catch (e) {}
+      const merged = mergeWaterStates(local, remote);
+      if (JSON.stringify(merged) !== JSON.stringify(local)) {
+        try { localStorage.setItem('po_water_v1', JSON.stringify(merged)); } catch (e) {}
+      }
+      render();
+    } catch (e) {
+    } finally {
+      waterPullInFlight = false;
+    }
+  }
   function addWater() {
     let state = null;
     try { state = JSON.parse(localStorage.getItem('po_water_v1')); } catch (e) {}
@@ -3361,6 +3404,7 @@ body {
     const btn = document.getElementById('topbarWaterAdd');
     if (btn) btn.addEventListener('click', (e) => { e.preventDefault(); addWater(); });
     render();
+    pullWaterFromSupabase();
     lockGestures();
     startModalLock();
     // applyChatVisibility() rides the same reactive triggers as the
@@ -3371,7 +3415,7 @@ body {
     window.addEventListener('storage', applyChatVisibility);
     window.addEventListener('focus', render);
     window.addEventListener('focus', applyChatVisibility);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); applyChatVisibility(); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); applyChatVisibility(); pullWaterFromSupabase(); } });
     setInterval(render, 30 * 1000);
     setInterval(applyChatVisibility, 30 * 1000);
   }

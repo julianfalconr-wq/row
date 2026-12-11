@@ -508,7 +508,7 @@ const CARDIO_KINDS = ['easy', 'interval', 'long', 'technique', 'pace', 'brick'];
 // (case-insensitively) against the user's own configured state.days —
 // never assumed to equal a fixed id, since a day added via gym.html's
 // own "+ Add day" button gets a timestamp-based id, not a clean slug.
-const STRENGTH_KINDS = ['auto', 'push', 'pull', 'legs', 'explosive'];
+const STRENGTH_KINDS = ['auto', 'push', 'pull', 'legs', 'explosive', 'fullbody'];
 function validRhythmKindsFor(discipline) {
   return discipline === 'strength' ? STRENGTH_KINDS : CARDIO_KINDS;
 }
