@@ -1,3 +1,5 @@
+import { saveWhoopTokens } from '../lib/whoop-server.js';
+
 export default async function handler(req, res) {
   const code = req.query && req.query.code;
   if (req.query && req.query.error) return res.status(400).send('WHOOP auth error: ' + req.query.error);
@@ -25,6 +27,10 @@ export default async function handler(req, res) {
     const access = json.access_token || '';
     const refresh = json.refresh_token || '';
     const expiresIn = json.expires_in || 3600;
+    // Seed the server-side token chain (lib/whoop-server.js) so WHOOP is
+    // readable with no browser open (morning brief / Row connector).
+    try { await saveWhoopTokens({ access, refresh, expires: Date.now() + expiresIn * 1000 }); }
+    catch (e) { console.error('[whoop-callback] could not save server tokens: ' + (e.message || e)); }
     const hash = new URLSearchParams({
       whoop_access: access, whoop_refresh: refresh,
       whoop_expires: String(Date.now() + expiresIn * 1000),

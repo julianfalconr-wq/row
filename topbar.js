@@ -1318,7 +1318,7 @@ body {
         if (isWhoopRefreshCoolingDown()) return null;
         try {
           const r = await fetch('/api/whoop-refresh', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'x-dashboard-secret': (function () { try { return localStorage.getItem('dashboard:secret') || ''; } catch (e) { return ''; } })() },
             body: JSON.stringify({ refresh_token: t.refresh }),
           });
           const j = await r.json();

@@ -1,7 +1,48 @@
 {
-  "crons": [
-    { "path": "/api/daily-checkin", "schedule": "0 8 * * *" }
-  ],
   "buildCommand": "npm run build",
-  "outputDirectory": "."
+  "outputDirectory": ".",
+  "functions": {
+    "api/mcp.js": {
+      "includeFiles": "{daylib.js,cronometer-lib.js,score-lib.js}",
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/whoop-refresh",
+      "destination": "/api/whoop-data?action=refresh"
+    },
+    {
+      "source": "/mcp",
+      "destination": "/api/mcp?route=mcp"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/mcp?route=prm"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/mcp",
+      "destination": "/api/mcp?route=prm"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/mcp?route=asm"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/mcp",
+      "destination": "/api/mcp?route=asm"
+    },
+    {
+      "source": "/oauth/register",
+      "destination": "/api/mcp?route=register"
+    },
+    {
+      "source": "/oauth/authorize",
+      "destination": "/api/mcp?route=authorize"
+    },
+    {
+      "source": "/oauth/token",
+      "destination": "/api/mcp?route=token"
+    }
+  ]
 }

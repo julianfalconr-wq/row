@@ -128,15 +128,7 @@ function extractConst(src, name) {
   const trendsSrc = fs.readFileSync(path.join(ROOT, 'trends.html'), 'utf8');
   check('trends leaves NULO days as gaps', trendsSrc.includes('return { score: null, habitPct, nulo: true }'));
 
-  // auto Plan my day on school days
-  const asb = {};
-  vm.createContext(asb);
-  vm.runInContext('const PLAN_DAY_AUTO_HOUR = 7;\n' + extractFn(mainSrc, 'shouldAutoPlanDay') + '\nthis.f = shouldAutoPlanDay;', asb);
-  check('auto plan: Mon 7:05 first open -> yes', asb.f(new Date(2027, 0, 4, 7, 5), null, '2027-01-04') === true);
-  check('auto plan: before 7 -> no', asb.f(new Date(2027, 0, 4, 6, 50), null, '2027-01-04') === false);
-  check('auto plan: already ran today -> no', asb.f(new Date(2027, 0, 4, 9, 0), '2027-01-04', '2027-01-04') === false);
-  check('auto plan: Saturday -> no', asb.f(new Date(2027, 0, 9, 9, 0), null, '2027-01-09') === false);
-  check('auto plan wired on load', mainSrc.includes('setTimeout(maybeAutoPlanDay, 1500)'));
+  check('no automatic Plan my day (Row AI off for auto flows)', !mainSrc.includes('maybeAutoPlanDay'));
 
   console.log(failed ? '\n' + failed + ' FAILED' : '\nALL PASS');
   process.exit(failed ? 1 : 0);
