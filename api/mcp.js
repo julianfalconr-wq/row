@@ -237,6 +237,7 @@ const inRange = (k, r) => k >= r.from && k <= r.to;
 async function readResource(origin, args) {
   const res = args.resource;
   const simple = ['plans', 'weekly-rhythm', 'training-availability', 'restrictions', 'race-checklist', 'activity-types', 'habit-config', 'general-settings'];
+  if (res === 'restrictions') { const r = rangeOf(args, 1); return internalGet(origin, '/api/sync-state?resource=restrictions&asOf=' + r.to); }
   if (simple.indexOf(res) !== -1) return internalGet(origin, '/api/sync-state?resource=' + res);
   if (res === 'daily-habits') { const r = rangeOf(args, 7); return internalGet(origin, '/api/sync-state?resource=daily-habits&from=' + r.from + '&to=' + r.to); }
   if (res === 'garmin-activities') { const r = rangeOf(args, 7); return internalGet(origin, '/api/sync-state?resource=garmin-activities&from=' + r.from + '&to=' + r.to); }

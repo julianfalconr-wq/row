@@ -71,6 +71,22 @@ function extractConst(src, name) {
   g2.setPct(80); check('green but A done this week -> B', g2.pick([RA, RB, RC]).routine.id === 'b');
   g2.setPct(null); check('no WHOOP -> first not done recently', g2.pick([RA, RB, RC]).routine.id === 'b');
 
+  // cloud sync 3-way merge (stale tab must not wipe newer data)
+  const msb = {};
+  vm.createContext(msb);
+  vm.runInContext([extractFn(gym, 'pcIsPlainObject'), extractFn(gym, 'pcSame'), extractFn(gym, 'pcIdArray'), extractFn(gym, 'pcMerge3'), 'this.m = pcMerge3;'].join('\n'), msb);
+  const mBase = { po_coach_v1: { currentEx: 'a', strengthMode: null, routines: [{ id: 'r1', name: 'Push' }], splitRotation: ['Push', 'Rest'] } };
+  const mRemote = { po_coach_v1: { currentEx: 'a', strengthMode: 'fullbody', routines: [{ id: 'r1', name: 'Push' }, { id: 'fbA', name: 'FB A' }], splitRotation: ['Full Body', 'Rest'] } };
+  const staleLocal = { po_coach_v1: { currentEx: 'b', strengthMode: null, routines: [{ id: 'r1', name: 'Push' }], splitRotation: ['Push', 'Rest'] } };
+  const mm = msb.m(mBase, staleLocal, mRemote).po_coach_v1;
+  check('merge: stale tab keeps the newer Full Body mode', mm.strengthMode === 'fullbody' && mm.splitRotation[0] === 'Full Body');
+  check('merge: routines added elsewhere survive', mm.routines.map((r) => r.id).join(',') === 'r1,fbA');
+  check('merge: this tab\'s own change survives', mm.currentEx === 'b');
+  const both = msb.m({ act: [{ id: 1 }] }, { act: [{ id: 1 }, { id: 2 }] }, { act: [{ id: 1 }, { id: 3 }] });
+  check('merge: activities added on both devices are both kept', both.act.map((x) => x.id).sort().join(',') === '1,2,3');
+  const del = msb.m({ act: [{ id: 1 }, { id: 2 }] }, { act: [{ id: 1 }] }, { act: [{ id: 1 }, { id: 2 }] });
+  check('merge: a delete on this device stays deleted', del.act.length === 1);
+
   // server + training accept the new kind
   const sync = fs.readFileSync(path.join(ROOT, 'api', 'sync-state.js'), 'utf8');
   check('sync-state accepts fullbody', /STRENGTH_KINDS = \[[^\]]*'fullbody'/.test(sync));

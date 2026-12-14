@@ -5002,9 +5002,61 @@ img, video, canvas, svg { max-width: 100%; }
     }
   }
 
+  // BUG FIX (reported: the Full Body mode/routines vanished) — a push
+  // used to overwrite the whole cloud row with this device's copy, so a
+  // tab left open on another device (stale since before the change)
+  // wiped it the next time it saved anything (even just currentEx).
+  // Now a push first re-reads the cloud row and, if another device
+  // changed it since our last sync, does a 3-way merge against that
+  // last-synced base: whatever only one side changed survives; arrays
+  // of {id} objects (days, exercises, routines, activities) merge by
+  // id; only a true conflict on the same field keeps this device's.
+  function pcIsPlainObject(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function pcSame(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function pcIdArray(x) { return Array.isArray(x) && x.length > 0 && x.every((e) => pcIsPlainObject(e) && e.id != null); }
+  function pcMerge3(base, local, remote) {
+    if (pcSame(local, base)) return remote;
+    if (pcSame(remote, base) || pcSame(local, remote)) return local;
+    if (pcIsPlainObject(local) && pcIsPlainObject(remote)) {
+      const b = pcIsPlainObject(base) ? base : {};
+      const out = {};
+      const keys = new Set([...Object.keys(remote), ...Object.keys(local)]);
+      keys.forEach((k) => {
+        const v = pcMerge3(b[k], local[k], remote[k]);
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+    const lIds = pcIdArray(local) || (Array.isArray(local) && !local.length);
+    const rIds = pcIdArray(remote) || (Array.isArray(remote) && !remote.length);
+    if (Array.isArray(local) && Array.isArray(remote) && lIds && rIds && (local.length || remote.length)) {
+      const byId = (arr) => { const m = new Map(); (Array.isArray(arr) ? arr : []).forEach((e) => { if (pcIsPlainObject(e) && e.id != null) m.set(String(e.id), e); }); return m; };
+      const bm = byId(base); const lm = byId(local); const rm = byId(remote);
+      const order = [...rm.keys(), ...[...lm.keys()].filter((k) => !rm.has(k))];
+      const out = [];
+      order.forEach((id) => {
+        const v = pcMerge3(bm.get(id), lm.get(id), rm.get(id));
+        if (v !== undefined) out.push(v);
+      });
+      return out;
+    }
+    return local;
+  }
+
   async function pcPushNow() {
     if (!pcSupa) return;
-    const state = pcCollectState();
+    let state = pcCollectState();
+    try {
+      const { data: cur, error: readErr } = await pcSupa.from('app_state').select('data').eq('key', APP_KEY).maybeSingle();
+      const remote = !readErr && cur && cur.data;
+      if (remote && pcLastSyncedJson && JSON.stringify(remote) !== pcLastSyncedJson) {
+        let base = {};
+        try { base = JSON.parse(pcLastSyncedJson) || {}; } catch (e) {}
+        const merged = pcMerge3(base, state, remote);
+        pcApplyRemoteState(merged);
+        state = pcCollectState();
+      }
+    } catch (_) {}
     const json = JSON.stringify(state);
     if (json === pcLastSyncedJson) return;
     try {
@@ -5021,13 +5073,16 @@ img, video, canvas, svg { max-width: 100%; }
   function pcSchedulePush() {
     if (pcSuppressSync) return;
     clearTimeout(pcPushTimer);
-    pcPushTimer = setTimeout(pcPushNow, 250);
+    pcPushTimer = setTimeout(() => { pcPushTimer = null; pcPushNow(); }, 250);
   }
 
   // Backup push on unload via fetch keepalive so a fast refresh
   // doesn't lose the latest change before the debounced push fires.
   function pcFlushPushOnUnload() {
-    if (!pcSupa) return;
+    // Only flush a change made in the last moments (a debounced push
+    // still pending) — never re-send a stale copy just because the tab
+    // is closing (that was how an old tab overwrote newer cloud data).
+    if (!pcSupa || !pcPushTimer) return;
     const state = pcCollectState();
     const json = JSON.stringify(state);
     if (json === pcLastSyncedJson) return;
