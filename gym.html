@@ -6013,6 +6013,76 @@ img, video, canvas, svg { max-width: 100%; }
     }
   });
 
+  // ============================================================
+  // GARMIN AUTO-IMPORT (15 dic 2026) — so a forgotten "Import last 7
+  // days" press never leaves Row's history short. Runs a few seconds
+  // after Training opens, at most once every 6 hours, silently:
+  //  - a new activity whose type already exists is added;
+  //  - a likely duplicate of a manual entry is MERGED (the same default
+  //    the review modal uses), never added twice;
+  //  - anything that would need a NEW activity type is left alone for
+  //    the manual button (so nothing surprising gets created);
+  //  - skipped / already-imported Garmin ids are never touched again.
+  // ============================================================
+  const GARMIN_AUTO_KEY = 'row:garmin_auto_import_at';
+  async function autoImportGarmin() {
+    try {
+      if (!getSecret()) return;
+      const last = Number(localStorage.getItem(GARMIN_AUTO_KEY) || 0);
+      if (Date.now() - last < 6 * 60 * 60 * 1000) return;
+      if ($$('whoopImportModalBg') && $$('whoopImportModalBg').classList.contains('show')) return;
+      const fromKey = DayLib.effectiveDateKey(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
+      const toKey = DayLib.effectiveDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000));
+      const res = await fetchGarminActivities(fromKey, toKey);
+      if (!res.ok) return; // try again next visit; don't mark as done
+      localStorage.setItem(GARMIN_AUTO_KEY, String(Date.now()));
+      const alreadyImported = new Set(activityEntries.filter((a) => a.garminId).map((a) => String(a.garminId)));
+      const skipped = new Set(loadSkippedGarminIds());
+      const fresh = res.activities.filter((a) => a && a.garminId && a.typeKey !== 'strength_training'
+        && !alreadyImported.has(String(a.garminId)) && !skipped.has(String(a.garminId)));
+      let added = 0, merged = 0;
+      fresh.forEach((a) => {
+        const draft = garminActivityToDraft(a);
+        const { type, isNew } = matchOrCreateType(draft.sportName, draft.distanceMeters);
+        if (isNew) return; // needs a new activity type: leave for the manual import
+        const distanceKm = distanceValueForWhoopType(draft.distanceMeters, type);
+        const dup = findDuplicateMatch({ id: null, dateKey: draft.dateKey, activityTypeId: type.id, distanceKm, durationMin: draft.durationMin, garminId: draft.garminId }, activityEntries);
+        if (dup) {
+          const idx = activityEntries.findIndex((x) => x.id === dup.id);
+          if (idx === -1) return;
+          activityEntries[idx] = mergeGarminIntoEntry(activityEntries[idx], { garminId: draft.garminId, durationMin: draft.durationMin, distanceKm, garminHeartRate: draft.heartRate });
+          merged++;
+          return;
+        }
+        const entry = {
+          id: 'run_' + Date.now() + '_' + Math.floor(Math.random() * 9999) + '_' + Math.floor(Math.random() * 9999),
+          dateKey: draft.dateKey,
+          activityTypeId: type.id,
+          effort: null,
+          notes: 'Imported from Garmin',
+          garminId: draft.garminId,
+          garminHeartRate: draft.heartRate,
+        };
+        if (type.unitKind === 'distance' && distanceKm != null) entry.distanceKm = distanceKm;
+        if (draft.durationMin != null) entry.durationMin = draft.durationMin;
+        activityEntries.push(entry);
+        added++;
+      });
+      if (!added && !merged) return;
+      activityEntries.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+      activitySave(activityEntries);
+      runRender();
+      renderTrainingHistory();
+      renderWeeklyProgress();
+      const parts = [];
+      if (added) parts.push('Auto-imported ' + added + ' from Garmin');
+      if (merged) parts.push('merged ' + merged + ' into existing entries');
+      const el = $$('garminImportStatus');
+      if (el) el.textContent = parts.join(', ') + '.';
+    } catch (e) { /* silent: the manual button still works */ }
+  }
+  setTimeout(autoImportGarmin, 4000);
+
   // One-line stats summary for a logged activity, shaped by its type's
   // unitKind — the same three metrics the log form itself offers,
   // formatted for the History list and the day-nav view below.
