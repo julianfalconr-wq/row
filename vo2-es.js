@@ -6,6 +6,7 @@
   if (window.__vo2Es) return; window.__vo2Es = true;
   var D = {
     /* ---- Entreno ---- */
+    'high recovery': 'Recuperación alta', 'rhr': 'FC reposo',
     '+ add': '+ Añadir', '+ add day': '+ Añadir día', '+ add gym': '+ Añadir gimnasio', '+ add habit': '+ Añadir hábito',
     '+ add nutrient / mineral': '+ Añadir nutriente / mineral',
     'activities': 'Actividades', 'activity type': 'Tipo de actividad', 'add': 'Añadir', 'add exercise': 'Añadir ejercicio',
@@ -144,6 +145,8 @@
     [/^(\d+) days? ago$/i, function (m) { return 'hace ' + m[1] + (m[1] === '1' ? ' día' : ' días'); }],
     [/^Goal: (\d+) times?$/i, function (m) { return 'Meta: ' + m[1] + (m[1] === '1' ? ' vez' : ' veces'); }],
     [/^Goal: (.+)$/i, function (m) { return 'Meta: ' + m[1]; }],
+    [/^(\d+) of (\d+) manual habits logged (\S+)(?: · (\d+) auto-tracked habits? scored on Main)?(.*)$/i, function (m) { var dw = /^today$/i.test(m[3]) ? 'hoy' : m[3]; return m[1] + ' de ' + m[2] + ' hábitos manuales registrados ' + dw + (m[4] ? ' · ' + m[4] + (m[4] === '1' ? ' hábito automático' : ' hábitos automáticos') + ' puntuado' + (m[4] === '1' ? '' : 's') + ' en Principal' : '') + m[5]; }],
+    [/^(\d+) auto-tracked habits? not shown here — see Today's Score on Main for those\.$/i, function (m) { return m[1] + (m[1] === '1' ? ' hábito automático no se muestra aquí' : ' hábitos automáticos no se muestran aquí') + ': míralos en la Puntuación de hoy.'; }],
     [/^(\d+) of (\d+) manual habits logged today$/i, function (m) { return m[1] + ' de ' + m[2] + ' hábitos manuales registrados hoy'; }],
     [/^(\d+) \/ (\d+) taken today · resets at (.+)$/i, function (m) { return m[1] + ' / ' + m[2] + ' tomados hoy · se reinicia a las ' + m[3]; }],
     [/^— \/ — taken today · resets at day-end$/i, function () { return '— / — tomados hoy · se reinicia al terminar el día'; }],

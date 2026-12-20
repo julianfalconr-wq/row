@@ -50,3 +50,16 @@ pre,code{ font-family:ui-monospace,Menlo,monospace; }
 /* Entreno: the page already has a big title; drop the duplicate in the strength panel, keep the gear */
 .po-header .po-title{ display:none !important; }
 .po-header{ justify-content:flex-end !important; }
+
+/* ===== consistencia entre páginas (escritorio): mismo ancho, encabezado y números ===== */
+.v-eyebrow{ font:700 12px Inter,sans-serif; letter-spacing:.2em; text-transform:uppercase; color:#D8B54A; }
+.dash-header .v-eyebrow,.trends-head .v-eyebrow{ margin-top:6px; }
+@media (min-width:1024px){
+  .page,main,.po-shell{ max-width:1180px !important; margin-left:auto !important; margin-right:auto !important; padding-left:22px !important; padding-right:22px !important; box-sizing:border-box; }
+}
+/* Salud / WHOOP: número grande y dorado, unidad chica */
+.whoop-cell-val{ font-size:30px !important; font-weight:800 !important; background:var(--gold-text,linear-gradient(180deg,#FFE9A6,#F2C94C 60%,#D9A92E)); -webkit-background-clip:text; background-clip:text; color:transparent !important; -webkit-text-fill-color:transparent; }
+.whoop-cell-val small{ font-size:.5em; font-weight:600; -webkit-text-fill-color:var(--text-secondary); color:var(--text-secondary); margin-left:2px; }
+
+/* IA de Row apagada: los botones de refrescar no hacen nada, se ocultan */
+#tpGenerateBtn,#ttRefreshBtn{ display:none !important; }

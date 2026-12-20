@@ -25,10 +25,11 @@
   <div class="v-grid">
     <section class="v-card v-race v-c7" id="race"></section>
     <section class="v-card v-c5"><h3>Preparación</h3><div id="ready"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c12 v-rec" id="rec" hidden><h3>Recomendación del día</h3><div id="recBody"></div></section>
     <section class="v-card v-c7"><h3>Entrenamiento de hoy</h3><div id="ses"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c5"><h3>Notas del día</h3><div id="notes"></div></section>
     <section class="v-card v-c7"><h3>Tu semana</h3><div id="week"><div class="v-empty">Cargando…</div></div></section>
-    <section class="v-card v-c5"><h3>Tareas del día</h3><div id="tasks"></div></section>
+    <section class="v-card v-c5"><h3>Tareas del día <small id="tasksCount" class="v-h3s"></small></h3><div id="tasks"></div></section>
   </div>
 </div>
 <script>
@@ -107,23 +108,62 @@
     el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font:800 30px Inter;letter-spacing:-.03em">' + sessions + ' <span style="font-size:16px;color:var(--text-secondary);font-weight:600">de ' + planned + ' sesiones</span></b><span class="v-muted">' + pct + '%</span></div><div class="v-bar"><i style="width:' + pct + '%"></i></div><div class="v-muted">' + Math.round(km) + ' km recorridos · ' + planKm + ' km planeados esta semana</div>';
   }
 
+  var TKEY = 'hoy:tasks';
+  function loadTasks() {
+    var t = []; try { t = JSON.parse(localStorage.getItem(TKEY)) || []; } catch (e) {}
+    if (!Array.isArray(t)) t = [];
+    // tareas hechas en días anteriores se limpian solas
+    return t.filter(function (x) { return x && x.t && !(x.done && x.doneOn && x.doneOn < todayKey); });
+  }
+  function saveTasks(t) { try { localStorage.setItem(TKEY, JSON.stringify(t)); } catch (e) {} }
   function paintTasks() {
-    var el = $('tasks'), items = [];
-    try { items = JSON.parse(localStorage.getItem('stack:items')) || []; } catch (e) {}
-    var key = (window.DayLib && DayLib.effectiveDateKey) ? DayLib.effectiveDateKey(new Date()) : todayKey, taken = {};
-    try { taken = JSON.parse(localStorage.getItem('stack:taken:' + key)) || {}; } catch (e) {}
-    if (!items.length) { el.innerHTML = '<div class="v-empty">Agrega tus suplementos en Salud y aparecen aquí.</div>'; return; }
-    el.innerHTML = items.map(function (it) { var on = !!taken[it.id]; return '<div class="v-check ' + (on ? 'on' : '') + '" data-id="' + V.esc(it.id) + '"><div class="v-box">' + (on ? '✓' : '') + '</div><span>' + V.esc(it.name) + '</span></div>'; }).join('');
+    var el = $('tasks'), t = loadTasks();
+    var open = t.filter(function (x) { return !x.done; }).length;
+    var list = t.length ? t.map(function (x) {
+      return '<div class="v-check v-task ' + (x.done ? 'on' : '') + '" data-id="' + V.esc(x.id) + '"><div class="v-box">' + (x.done ? '✓' : '') + '</div><span>' + V.esc(x.t) + '</span><button class="v-x" data-del="' + V.esc(x.id) + '" aria-label="Borrar tarea">×</button></div>';
+    }).join('') : '<div class="v-empty">Aún no tienes tareas. Agrega la primera.</div>';
+    el.innerHTML = list + '<form class="v-add" id="taskForm" autocomplete="off"><input id="taskIn" type="text" maxlength="120" placeholder="Nueva tarea…" aria-label="Nueva tarea"><button type="submit">Agregar</button></form>';
     el.onclick = function (e) {
+      var d = e.target.closest('[data-del]');
+      if (d) { saveTasks(loadTasks().filter(function (x) { return x.id !== d.dataset.del; })); paintTasks(); return; }
       var c = e.target.closest('.v-check'); if (!c) return;
-      try { var t = JSON.parse(localStorage.getItem('stack:taken:' + key)) || {}; if (t[c.dataset.id]) delete t[c.dataset.id]; else t[c.dataset.id] = Date.now(); localStorage.setItem('stack:taken:' + key, JSON.stringify(t)); } catch (x) {}
-      paintTasks();
+      var all = loadTasks();
+      all.forEach(function (x) { if (x.id === c.dataset.id) { x.done = !x.done; x.doneOn = x.done ? todayKey : null; } });
+      saveTasks(all); paintTasks();
       var nc = $('tasks').querySelector('[data-id="' + c.dataset.id + '"]'); if (nc && nc.classList.contains('on') && window.vo2Pulse) vo2Pulse(nc);
     };
+    $('taskForm').onsubmit = function (e) {
+      e.preventDefault();
+      var v = ($('taskIn').value || '').trim(); if (!v) return;
+      var all = loadTasks(); all.push({ id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: v, done: false, createdOn: todayKey });
+      saveTasks(all); paintTasks(); var i = $('taskIn'); if (i) i.focus();
+    };
+    var h = $('tasksCount'); if (h) h.textContent = open ? open + ' pendiente' + (open > 1 ? 's' : '') : '';
   }
 
+  function paintRec(r) {
+    var c = $('rec'); if (!c) return;
+    if (!r || r.date !== todayKey || !r.text) { c.hidden = true; return; }
+    var when = '';
+    try { when = new Date(r.writtenAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Mexico_City' }); } catch (e) {}
+    c.hidden = false;
+    $('recBody').innerHTML = (r.headline ? '<div class="v-rec-h">' + V.esc(r.headline) + '</div>' : '') +
+      r.text.split(/\n{2,}/).map(function (p) { return '<p>' + V.esc(p).replace(/\n/g, '<br>') + '</p>'; }).join('') +
+      '<div class="v-rec-f">Escrita por Claude' + (when ? ' · ' + when : '') + '</div>';
+  }
+  function loadRec() {
+    fetch('https://dfxjlneohhgfdussomou.supabase.co/rest/v1/app_state?select=data&key=eq.coach_rec_v1', { headers: { apikey: 'sb_publishable_9a1GD4OaqszZSnXW80PFTA_JvHi533e' } })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) { paintRec(rows && rows[0] && rows[0].data); })
+      .catch(function () { paintRec(null); });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.initCloudSync) initCloudSync({ appKey: 'hoy', syncedKeys: [TKEY], onApplied: function () { paintTasks(); } });
+  });
+
   V.whenReady(function () {
-    paintStatic(); paintTasks();
+    paintStatic(); paintTasks(); loadRec();
     V.whoopDays(5).then(paintReady).catch(function () { paintReady(null); });
     V.rhythm().then(paintSessions);
     Promise.all([V.rhythm(), V.garmin(V.mondayOf(todayKey), todayKey)]).then(function (r) { paintWeek(r[0], r[1]); });

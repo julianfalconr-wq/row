@@ -94,3 +94,20 @@ table.v-t th:last-child,table.v-t td:last-child{padding-right:0}
 
 /* notas: el ícono (lucide lo reemplaza por <svg>) no se encoge y queda alineado con la 1.ª línea */
 .v-note>svg,.v-note>i{flex:none;width:18px;height:18px;margin-top:1px;color:#F2C94C}
+
+/* Hoy: tareas propias + recomendación de Claude */
+.v-task{position:relative}.v-task span{flex:1;min-width:0;overflow-wrap:anywhere}
+.v-x{flex:none;background:none;border:0;color:var(--text-tertiary);font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:8px;opacity:.55}
+.v-x:hover{opacity:1;color:#F2C94C}
+.v-add{display:flex;gap:8px;margin-top:12px}
+.v-add input{flex:1;min-width:0;padding:11px 14px;font:500 14px Inter,sans-serif}
+.v-add button{flex:none;border:0;border-radius:999px;padding:0 18px;font:700 14px Inter,sans-serif;background:linear-gradient(180deg,#FFE9A6,#F2C94C 60%,#D9A92E);color:#14110a;cursor:pointer}
+.v-h3s{font:600 12px Inter,sans-serif;color:var(--text-secondary);letter-spacing:0;text-transform:none;margin-left:auto}
+.v-rec[hidden]{display:none}
+.v-rec-h{font:800 20px/1.25 Inter,sans-serif;letter-spacing:-.02em;color:#F2C94C;margin:2px 0 10px}
+.v-rec p{margin:0 0 10px;font-size:15px;line-height:1.55;color:var(--text-primary)}
+.v-rec-f{font-size:12px;color:var(--text-tertiary);margin-top:6px}
+
+.v-legend{display:flex;gap:16px;justify-content:center;margin-top:12px;font-size:12px;color:var(--text-secondary)}
+.v-legend span{display:inline-flex;align-items:center;gap:6px}
+.v-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
