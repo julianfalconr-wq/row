@@ -93,7 +93,7 @@
       });
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
     if (fine && !reduce) { document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', function () { resetMag(magEl); if (window.__tiltEl) leaveCard(window.__tiltEl); }, true); }
-    document.addEventListener('click', onClick);
+    if (!(window.CSS && CSS.supports && CSS.supports('selector(::view-transition)'))) document.addEventListener('click', onClick);
     window.addEventListener('pageshow', function (e) { if (e.persisted) document.body.classList.remove('vo2-leave'); });
     splash();
   }
