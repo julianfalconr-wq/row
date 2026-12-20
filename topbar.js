@@ -611,19 +611,22 @@ body {
   const bottombarHtml = `
 <nav class="bottombar" id="bottombar" role="navigation" aria-label="Main tabs">
   <a href="main.html" class="bottombar-tab" data-page="main">
-    <i data-lucide="home" class="bottombar-tab-icon"></i><span>Main</span>
+    <i data-lucide="home" class="bottombar-tab-icon"></i><span>Hoy</span>
   </a>
   <a href="health.html" class="bottombar-tab" data-page="health">
-    <i data-lucide="pill" class="bottombar-tab-icon"></i><span>Health</span>
+    <i data-lucide="pill" class="bottombar-tab-icon"></i><span>Salud</span>
+  </a>
+  <a href="nutricion.html" class="bottombar-tab" data-page="nutricion">
+    <i data-lucide="utensils" class="bottombar-tab-icon"></i><span>Nutrición</span>
   </a>
   <a href="gym.html" class="bottombar-tab" data-page="training">
-    <i data-lucide="dumbbell" class="bottombar-tab-icon"></i><span>Training</span>
+    <i data-lucide="dumbbell" class="bottombar-tab-icon"></i><span>Entreno</span>
   </a>
   <a href="habits.html" class="bottombar-tab" data-page="habits">
-    <i data-lucide="list-checks" class="bottombar-tab-icon"></i><span>Habits</span>
+    <i data-lucide="list-checks" class="bottombar-tab-icon"></i><span>Hábitos</span>
   </a>
   <a href="trends.html" class="bottombar-tab" data-page="trends">
-    <i data-lucide="trending-up" class="bottombar-tab-icon"></i><span>Trends</span>
+    <i data-lucide="trending-up" class="bottombar-tab-icon"></i><span>Tendencias</span>
   </a>
 </nav>`;
 
@@ -720,6 +723,7 @@ body {
     if (p.endsWith('gym.html')) return 'training';
     if (p.endsWith('habits.html')) return 'habits';
     if (p.endsWith('trends.html')) return 'trends';
+    if (p.endsWith('nutricion.html')) return 'nutricion';
     if (p.endsWith('main.html')) return 'main';
     return 'hub'; // index.html (the bento hub) — no bottombar tab represents it
   }
@@ -743,6 +747,12 @@ body {
     style.id = 'topbar-glow-style';
     style.textContent = glowCss;
     document.head.appendChild(style);
+    // VO2 redesign layer — appended last so it overrides page styles.
+    if (!document.getElementById('vo2-theme-link')) {
+      const l = document.createElement('link');
+      l.id = 'vo2-theme-link'; l.rel = 'stylesheet'; l.href = 'vo2-theme.css';
+      document.head.appendChild(l);
+    }
   }
 
   // One shared SVG filter for every ring gauge's glow (Today's Score,
