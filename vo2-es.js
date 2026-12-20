@@ -66,9 +66,9 @@
     'e.g. incline db press': 'p. ej. Press inclinado con mancuernas', 'e.g. push day a': 'p. ej. Día de empuje A',
     /* ---- nombres de tus hábitos (solo lo que se ve; tus datos no cambian) ---- */
     'slept early & woke early': 'Dormir y despertar temprano', 'brush teeth (am + pm)': 'Lavarme los dientes (mañana + noche)',
-    '1h focused productivity': '1 h de productividad enfocada', 'screen time under 6h': 'Pantalla menos de 6 h',
+    '1h focused productivity': '1h de productividad', 'screen time under 6h': 'Pantalla menos de 6 h',
     'plan the day': 'Planear el día', 'walk the dog (am + pm)': 'Pasear al perro (mañana + noche)',
-    'no phone first 30 min': 'Sin celular los primeros 30 min', 'no porn': 'Sin porno', 'no fap': 'Sin fap',
+    'no phone first 30 min': 'Sin celular los primeros 30 min', 'no porn': 'Sin ...', 'no fap': 'Sin fap',
     'read': 'Leer', 'stretching (morning + night)': 'Estirar (mañana + noche)',
     /* ---- Salud ---- */
     'add to stack': 'Añadir al stack', 'all caught up — keep it rolling': 'Todo al día: sigue así', 'analyze': 'Analizar',
