@@ -177,3 +177,6 @@ table.v-t tr:hover td{ background:rgba(255,255,255,.035); }
   body > *:not(#bottombar):not(#topbar):not(.chat-fab):not(.vo2-splash):not(script):not(style):not(link){ animation:vo2In .5s cubic-bezier(.2,.8,.2,1) both; }
 }
 @media (prefers-reduced-motion:reduce){ ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){ animation:none !important; } }
+
+/* chat button: was anchored to the old 76px rail and floated over content */
+@media (min-width:1024px){ .chat-fab{ left:auto !important; right:24px !important; bottom:24px !important; } }
