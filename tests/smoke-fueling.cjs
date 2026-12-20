@@ -120,7 +120,7 @@ assertEqual(f.timingMarks, [20, 45, 70, 95], 'bike 100min: timing marks at 20/45
 // timing-marks list.
 f = computeFueling({ discipline: 'swim', kind: 'pace', estMinutes: 90 }, FUELING_RULES);
 assertEqual(f.timingMarks, null, 'swim: no timing-marks list');
-if (!/only practical/i.test(f.timingNote)) fail('swim: timing note must say "only practical in a pool at the wall", got ' + JSON.stringify(f.timingNote));
+if (!/solo se puede en la orilla/i.test(f.timingNote)) fail('swim: timing note must say "only practical in a pool at the wall", got ' + JSON.stringify(f.timingNote));
 else ok('swim: timing note says "only practical in a pool at the wall"');
 if (!f.sodium) fail('swim 90min: sodium guidance should still show (>=90min), got none');
 else ok('swim 90min: sodium guidance shows (session >= 90min)');
@@ -152,7 +152,7 @@ assertEqual(f.carbsPerHourG, 60, 'raised cap (120) never invented extra carbs be
 ok('missing settings (undefined/null/{}) all fall back to FUELING_RULES defaults');
 
 // Footer disclaimer always present.
-if (!/not medical advice/i.test(f.footer) || !/sports nutritionist/i.test(f.footer)) fail('footer must contain the disclaimer, got ' + JSON.stringify(f.footer));
+if (!/no es consejo m/i.test(f.footer) || !/nunca estrenes/i.test(f.footer)) fail('footer must contain the disclaimer, got ' + JSON.stringify(f.footer));
 else ok('footer always carries the disclaimer text');
 
 // Before/after only shown for 60+min sessions.
@@ -252,12 +252,12 @@ async function runRealPageCheck() {
   // 'long' classifies as EASY (see classifyFuelingIntensity's own
   // kind list), so 120min lands in the 90-150min/easy tier: 45g/h x
   // 2h = 90g = 3 gels of 30g.
-  if (!/90g/.test(fuelingText) || !/3 gel/.test(fuelingText)) {
+  if (!/90 g/.test(fuelingText) || !/3 gel/.test(fuelingText)) {
     fail('120min long run (easy intensity) must show 90g total / 3 gels, got: ' + JSON.stringify(fuelingText));
   } else {
     ok('120min long run shows the correct total (90g, 3 gels)');
   }
-  if (!/not medical advice/i.test(fuelingText)) {
+  if (!/no es consejo m/i.test(fuelingText)) {
     fail('the footer disclaimer must always be visible, got: ' + JSON.stringify(fuelingText));
   } else {
     ok('the footer disclaimer is visible');

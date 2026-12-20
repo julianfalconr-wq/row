@@ -20,25 +20,43 @@
     var l = level(ctx), bits = [];
     if (ctx && ctx.rec != null) bits.push('Recuperación de hoy ' + ctx.rec + '% (' + LV[l] + ')');
     else bits.push('Sin recuperación de WHOOP para este día: plan base');
-    if (ctx && ctx.hardYesterday) bits.push('ayer hubo una sesión dura, así que hoy se cuida el ritmo');
     if (ctx && ctx.padelIntense) bits.push('hay pádel intenso hoy');
     if (extra) bits.push(extra);
     return bits.join(' · ') + '.';
   }
 
-  /* comida / hidratación según lo que ya registró en Cronometer hoy */
-  function foodTips(ctx, minutes, hard) {
-    var t = [];
-    if (ctx && ctx.kcalToday != null && ctx.kcalTarget) {
-      var pct = Math.round(ctx.kcalToday / ctx.kcalTarget * 100);
-      if (pct < 35) t.push('Llevas ' + pct + '% de tus calorías de hoy: come un plato completo (proteína + carbo + verdura) 2–3 h antes de entrenar, o un carbo ligero si queda menos de 1 h.');
-      else t.push('Llevas ' + pct + '% de tus calorías de hoy: la comida de antes ya cuenta, entrena sin comer de más.');
-    } else {
-      t.push('Come tu comida normal 2–3 h antes. Después, la cena es tu comida de recuperación: plato completo (proteína + carbo + verdura).');
+  /* coach de fueling: antes / durante / después, con números (reglas de Entreno + tu ánfora) */
+  function fuel(disc, minutes, hard, ctx) {
+    var out = [], pct = null;
+    if (ctx && ctx.kcalToday != null && ctx.kcalTarget) pct = Math.round(ctx.kcalToday / ctx.kcalTarget * 100);
+    var before;
+    if (pct != null && pct < 35) before = 'Llevas ' + pct + '% de tus calorías de hoy: come un plato completo (proteína + carbo + verdura) 2–3 h antes. Si queda menos de 1 h, un carbo ligero de 20–30 g.';
+    else if (pct != null) before = 'Llevas ' + pct + '% de tus calorías de hoy: esa comida ya cuenta, no comas de más. Si pasaron más de 2–3 h desde que comiste, 20–30 g de carbos 30–60 min antes.';
+    else before = 'Comida normal 2–3 h antes. Si pasaron más de 2–3 h desde que comiste, 20–30 g de carbos 30–60 min antes.';
+    out.push({ h: 'Antes', t: before });
+    var during;
+    if (disc === 'swim') during = 'Agua en la orilla entre series. En alberca la energía va antes, no durante.';
+    else if (minutes < 60) during = 'Solo agua, un trago cada 15–20 min. No necesitas geles.';
+    else {
+      var easy = !hard, per = minutes <= 90 ? (easy ? 30 : 45) : minutes <= 150 ? (easy ? 45 : 60) : 60;
+      var total = Math.round(per * minutes / 60), bits = [];
+      if (disc === 'bike') {
+        var gels = Math.max(0, Math.round((total - 30) / 30));
+        bits.push('Meta: ' + per + ' g de carbos por hora (~' + total + ' g en total).');
+        bits.push('Ánfora de 750 ml con 30 g de azúcar y ~1.5 g de sal (~590 mg de sodio; si usas tu electrolito de 1 g, sin sal), a tragos cada 10–15 min.');
+        if (gels) { var m = [], x = 25; while (x < minutes - 5 && m.length < gels) { m.push(x); x += 25; } bits.push('Más ' + gels + ' gel' + (gels > 1 ? 'es' : '') + ' casero' + (gels > 1 ? 's' : '') + ' de 30 g (min ' + m.join(', ') + ').'); }
+        bits.push('Agua sola aparte.');
+      } else {
+        var g2 = Math.max(1, Math.round(total / 30)), m2 = [], y = 35;
+        while (y <= minutes && m2.length < g2) { m2.push(y); y += 35; }
+        bits.push('Meta: ' + per + ' g de carbos por hora (~' + total + ' g en total): ' + g2 + ' gel' + (g2 > 1 ? 'es' : '') + ' de 30 g (min ' + m2.join(', ') + ').');
+        bits.push('Agua cada 20 min.' + (minutes >= 90 ? ' Sodio 300–500 mg por hora.' : ''));
+      }
+      during = bits.join(' ');
     }
-    if (minutes > 60 || hard) t.push('Ánfora de 750 ml con 30 g de azúcar y ~1.5 g de sal (si usas tu electrolito de 1 g de sodio, sin sal). Tragos cada 10–15 min y agua sola aparte.');
-    else t.push('Lleva agua y toma cada 15–20 min.');
-    return t;
+    out.push({ h: 'Durante', t: during });
+    out.push({ h: 'Después', t: 'En la primera hora, plato completo: ~70 g de carbos y ~20 g de proteína (con verdura).' });
+    return out;
   }
 
   /* ---------- CORRER ---------- */
@@ -47,7 +65,7 @@
     var easyKm = km ? km + ' km' : 'la distancia del plan';
     if (k === 'interval' || k === 'pace') {
       var reps = l === 'g' ? 8 : l === 'y' ? 6 : 0;
-      if (l === 'r' || ctx && ctx.hardYesterday && l !== 'g') {
+      if (l === 'r') {
         why = whyLine(it, ctx, 'se cambia la calidad por trote fácil');
         rows = [
           { t: '0–5', name: 'Calentamiento', detail: 'Caminar y trote muy suave. Movilidad de cadera y tobillo.', hr: '< 135' },
@@ -93,44 +111,44 @@
       ];
       mins = d;
     }
-    return { why: why, rows: rows, table: false, tips: foodTips(ctx, mins, isHard(it)), meta: km ? km + ' km' : '' };
+    return { why: why, rows: rows, table: false, tips: [], fuel: fuel('run', mins, isHard(it), ctx), meta: km ? km + ' km' : '' };
   }
 
   /* ---------- NADAR ---------- */
   function swim(it, ctx) {
-    var l = level(ctx), wd = ctx && ctx.weekday, rows, why, meta;
+    var l = level(ctx), wd = ctx && ctx.weekday, rows = [], why, meta, m = 0;
+    function add(len, name, detail) { rows.push({ t: m + '–' + (m + len) + ' m', name: name + ' · ' + len + ' m', detail: detail }); m += len; }
+    var MAT = 'Material: tabla, aletas, pullboy y paletas chicas. Si un hombro molesta, quita las paletas.';
     if (it.kind === 'technique' || wd === 'wednesday') {
       why = whyLine(it, ctx, 'es tu clase con coach, lo importante es seguir sus ejercicios');
       rows = [
-        { t: 'Antes', name: 'Llega 15 min antes', detail: 'Calienta hombros con ligas o círculos de brazo y revisa que traes goggles y gorro.' },
+        { t: 'Antes', name: 'Llega 15 min antes', detail: 'Calienta hombros con círculos de brazo y revisa que traes goggles y gorro.' },
         { t: 'Clase', name: 'Sigue al coach', detail: 'Técnica: posición del cuerpo, brazada y respiración. Pide una corrección concreta para practicar el sábado.' },
         { t: 'Después', name: 'Cena fuerte', detail: 'La cena es tu comida de recuperación: plato completo.' }
       ];
-      return { why: why, rows: rows, table: false, tips: ['Anota qué te corrigió el coach: ese detalle es lo que repites en tus nados del fin de semana.'], meta: 'clase con coach' };
+      return { why: why, rows: rows, table: false, tips: ['Anota qué te corrigió el coach: ese detalle es lo que repites en tus nados del fin de semana.'], fuel: fuel('swim', 0, false, ctx).filter(function (x) { return x.h !== 'Durante'; }), meta: 'clase con coach' };
     }
+    var pad = l === 'r' ? '' : ' y paletas chicas';
     if (wd === 'saturday') {
-      var r100 = l === 'r' ? 4 : l === 'y' ? 5 : 6;
-      why = whyLine(it, ctx, 'nado por tu cuenta con ritmo: 400 m en 8:00 hoy, la meta es 1:41/100 m');
-      rows = [
-        { t: '0–300 m', name: 'Calentamiento', detail: '200 m libre fácil + 4 × 25 m subiendo el ritmo (15 s de pausa).' },
-        { t: '300–500 m', name: 'Técnica', detail: '4 × 50 m con ejercicio del coach (catch-up o puño). 20 s de pausa.' },
-        { t: '500–' + (500 + r100 * 100) + ' m', name: r100 + ' × 100 m a ritmo', detail: 'Sal cada 2:20 y nada a 1:55–2:00 /100 m, parejas. Cuenta brazadas y mantenlas iguales.' },
-        { t: (500 + r100 * 100) + '–' + (700 + r100 * 100) + ' m', name: 'Patada', detail: '4 × 50 m de patada (con tabla si hay) a tu ritmo, 20 s de pausa.' },
-        { t: 'final', name: 'Suave', detail: '200 m muy relajados, respirando cada 3 brazadas.' }
-      ];
-      meta = (900 + r100 * 100) + ' m · ~' + Math.round((900 + r100 * 100) / 40) + ' min';
-      return { why: why, rows: rows, table: false, tips: ['Pausas fijas y cronometradas en el reloj (modo alberca 25 m). Si un 100 sale más lento que 2:05, baja a 5 repeticiones.', 'Si puedes, haz una vez al mes un tramo largo continuo (400–800 m) para practicar el ritmo de carrera.'].concat(foodTips(ctx, 50, false).slice(0, 1)), meta: meta };
+      var pace = l === 'g' ? '1:55–2:00' : l === 'y' ? '2:00–2:05' : '2:10–2:20', out = l === 'g' ? '2:20' : l === 'y' ? '2:25' : '2:40', n = l === 'r' ? 6 : 8;
+      why = whyLine(it, ctx, 'nado por tu cuenta con ritmo, mínimo 2 km (hoy 400 m en 8:00, la meta es 1:41 /100 m)');
+      add(400, 'Calentamiento', 'Con aletas: 200 libre fácil + 4 × 50 (25 patada de lado + 25 nado), 15 s de pausa.');
+      add(300, 'Técnica', '6 × 50 con el ejercicio del coach (catch-up o puño), sin material, 15 s de pausa.');
+      add(n * 100, n + ' × 100 ' + (l === 'r' ? 'suaves' : 'a ritmo'), 'Sal cada ' + out + ' y nada a ' + pace + ' /100 m, todas parejas. Cuenta brazadas por largo y mantenlas iguales.');
+      add(300, 'Pull', '3 × 100 con pullboy' + pad + ', respirando cada 3 brazadas, 20 s de pausa. Rotación de cadera, sin jalar de más.');
+      add(200, 'Patada', '4 × 50 con tabla y aletas, patada angosta y pies cerca de la superficie, 20 s de pausa.');
+      add(200, 'Suave', '200 libre muy relajado, soltando hombros.');
+      meta = m + ' m · ~' + Math.round(m / 100 * 2.6) + ' min';
+      return { why: why, rows: rows, table: false, tips: [MAT, 'Pausas fijas con el reloj en modo alberca 25 m. Si un 100 sale más lento que ' + (l === 'g' ? '2:05' : '2:10') + ', baja el ritmo en vez de pararte.', 'Una vez al mes cambia 4 × 100 por un tramo continuo de 400–800 m para practicar el ritmo de carrera.'], fuel: fuel('swim', m / 100 * 2.6, false, ctx), meta: meta };
     }
-    var n = l === 'r' ? 4 : 6;
-    why = whyLine(it, ctx, 'nado de recuperación, todo suave');
-    rows = [
-      { t: '0–200 m', name: 'Calentamiento', detail: '200 m libre muy fácil.' },
-      { t: '200–500 m', name: 'Técnica', detail: '6 × 50 m con ejercicio del coach (catch-up o fingertip drag). 15 s de pausa.' },
-      { t: '500–' + (500 + n * 100) + ' m', name: n + ' × 100 m suaves', detail: 'A 2:10–2:20 /100 m, respirando cada 3 brazadas. Salida cada 2:40.' },
-      { t: 'final', name: 'Suave', detail: '100 m de espalda o libre muy lento.' }
-    ];
-    meta = (700 + n * 100) + ' m · ~' + Math.round((700 + n * 100) / 40) + ' min';
-    return { why: why, rows: rows, table: false, tips: ['Hoy no se busca ritmo: es soltar los hombros y mejorar la técnica.'].concat(foodTips(ctx, 35, false).slice(0, 1)), meta: meta };
+    why = whyLine(it, ctx, 'nado de recuperación de 2 km sin coach, todo suave');
+    add(400, 'Calentamiento', '200 libre muy fácil + 4 × 50 (25 patada de lado con aletas + 25 nado), 15 s de pausa.');
+    add(400, 'Patada y técnica', '4 × 50 patada con tabla y aletas (20 s) + 4 × 50 con ejercicio fingertip drag o catch-up (15 s).');
+    add(600, 'Pull', '6 × 100 con pullboy a 2:00–2:10 /100 m, salida cada 2:30, respirando cada 3 brazadas.' + (l === 'r' ? '' : ' Los últimos 3 con paletas chicas si el hombro se siente bien.'));
+    add(400, 'Aletas', '8 × 50 libre con aletas alargando la brazada: cuenta brazadas por largo y trata de bajarlas. 15 s de pausa.');
+    add(200, 'Suave', '100 espalda + 100 libre muy lento.');
+    meta = m + ' m · ~' + Math.round(m / 100 * 2.6) + ' min';
+    return { why: why, rows: rows, table: false, tips: [MAT, 'Hoy no se busca ritmo: es soltar los hombros, alargar la brazada y recuperar.'], fuel: fuel('swim', m / 100 * 2.6, false, ctx), meta: meta };
   }
 
   /* ---------- BICI (sección 2.1 del doc) ---------- */
@@ -143,70 +161,72 @@
     sunday: 'Outer Loop (Hudayriyat) o Lake Lucerne (14.6 km / 33 m)'
   };
   function bike(it, ctx) {
-    var l = level(ctx), wd = (ctx && ctx.weekday) || 'monday', k = it.kind, rows, why, total, mode;
+    var l = level(ctx), wd = (ctx && ctx.weekday) || 'monday', k = it.kind, rows = [], why, total, mode, cum = 0;
     var suave = l === 'r' || (ctx && ctx.padelIntense) || wd === 'sunday';
     if (k === 'brick') mode = 'brick';
     else if (suave) mode = 'suave';
     else if (wd === 'monday' || k === 'interval') mode = 'calidad';
     else mode = 'z2';
-
-    var cum = 0;
-    function r(min, name, pos, hr, cad, detail) {
-      var a = cum, b = cum + min; cum = b;
-      rows.push({ t: pad(a) + '–' + pad(b), name: name, pos: pos, hr: hr, cad: cad, detail: detail || '' });
-    }
     function pad(m) { return m + ':00'; }
-    rows = [];
+    function r(min, name, pos, hr, cad, detail) { var a = cum; cum += min; rows.push({ t: pad(a) + '–' + pad(cum), name: name, pos: pos, hr: hr, cad: cad, detail: detail || '' }); }
     var A = 'Aero', N = 'Normal';
+    function cadSet() { r(12, '4 × (1′ a 100–105 rpm + 2′ normal)', N, '< 155', '100–105 / 85–90', 'La cadencia sale de una marcha más ligera, no de empujar más fuerte.'); }
 
     if (mode === 'calidad') {
       var yellow = l === 'y';
-      why = whyLine(it, ctx, yellow ? 'sesión de calidad con un bloque menos (amarillo)' : 'calidad: tempo en aero');
+      why = whyLine(it, ctx, yellow ? 'calidad con un tempo menos (amarillo)' : 'calidad: tres tempos en aero');
       r(10, 'Calentamiento', N, '< 135', '85–90');
-      r(10, 'Tempo 1', A, '155–162', '88–92', 'Bloque firme, tú decides la marcha para mantener el pulso.');
-      r(1, 'Descanso', N, '< 140', '85');
-      r(10, 'Tempo 2', A, '155–162', '88–92');
-      if (!yellow) { r(2, 'Descanso', N, '< 140', '85'); r(8, 'Tempo 3', A, '155–162', '88–92'); }
-      r(10, 'Enfriamiento', N, '< 130', '85–90');
-      total = cum;
+      r(10, 'Z2 en aero', A, '138–148', '85–95');
+      r(8, 'Tempo 1', A, '155–162', '88–95', 'Firme y parejo. Tú escoges la marcha que deje el pulso en rango.');
+      r(4, 'Suave', N, '< 145', '85–90');
+      r(8, 'Tempo 2', A, '155–162', '88–95');
+      if (yellow) { r(10, 'Z2 en aero', A, '140–148', '85–95'); }
+      else { r(4, 'Suave', N, '< 145', '85–90'); r(8, 'Tempo 3', A, '155–162', '88–95'); }
+      r(yellow ? 5 : 8, 'Enfriamiento', N, '< 130', '85–90');
     } else if (mode === 'z2') {
       why = whyLine(it, ctx, 'Z2 larga con aero y cadencia');
       r(10, 'Calentamiento', N, '< 135', '85–90');
-      r(10, 'Z2 en aero', A, '138–148', '88–92');
+      r(10, 'Z2 en aero', A, '138–148', '85–95');
       r(1, 'Posición normal', N, '< 140', '85');
-      r(10, 'Z2 en aero', A, '138–148', '88–92');
+      r(10, 'Z2 en aero', A, '138–148', '85–95');
       r(1, 'Posición normal', N, '< 140', '85');
-      r(10, 'Z2 en aero', A, '138–148', '88–92');
-      r(13, '4 × (1′ a 100–105 rpm + 2′ normal)', N, '< 155', '100–105 / 85–90', 'La cadencia sale de una marcha más ligera, no de empujar más.');
+      r(10, 'Z2 en aero', A, '138–148', '85–95');
+      cadSet();
       r(10, 'Enfriamiento', N, '< 130', '85–90');
-      total = cum;
     } else if (mode === 'brick') {
-      why = whyLine(it, ctx, 'brick: bici + carrera, termina la bici ya a ritmo de carrera');
+      why = whyLine(it, ctx, 'brick: bici y carrera, la bici termina ya a ritmo de carrera');
       r(10, 'Calentamiento', N, '< 135', '85–90');
-      r(10, 'Z2 en aero', A, '138–148', '88–92');
-      r(8, 'Tempo', A, '155–162', '88–92');
-      r(4, 'Suave', N, '< 140', '85');
-      r(8, 'Tempo', A, '155–162', '88–92');
-      r(10, 'Z2 en aero', A, '140–148', '88–92');
+      r(10, 'Z2 en aero', A, '138–148', '85–95');
+      r(8, 'Tempo 1', A, '155–162', '88–95');
+      r(4, 'Suave', N, '< 145', '85–90');
+      r(8, 'Tempo 2', A, '155–162', '88–95');
+      r(10, 'Z2 en aero', A, '140–148', '85–95');
       r(5, 'Ritmo de carrera', A, '150–158', '90–95', 'Sin enfriar: bájate y corre.');
-      rows.push({ t: 'Transición', name: 'Menos de 2 min', pos: '—', hr: '—', cad: '—', detail: 'Zapatos, sin sentarte.' });
-      rows.push({ t: 'Correr 0–5', name: 'Asentar', pos: '—', hr: '< 165', cad: '—', detail: '5:15–5:30 /km (la vez pasada el pulso se disparó: arranca más lento).' });
+      rows.push({ t: 'Transición', name: 'Menos de 2 min', pos: '—', hr: '—', cad: '—', detail: 'Zapatos y a correr, sin sentarte.' });
+      rows.push({ t: 'Correr 0–5', name: 'Asentar', pos: '—', hr: '< 165', cad: '—', detail: '5:15–5:30 /km. La vez pasada el pulso se disparó: arranca más lento.' });
       rows.push({ t: 'Correr 5–20', name: 'Bloque de carrera', pos: '—', hr: '< 180', cad: '—', detail: '4:30–4:40 /km. Si el pulso pasa de 180, para. Lleva agua.' });
       rows.push({ t: 'Correr 20–25', name: 'Suave', pos: '—', hr: '< 150', cad: '—', detail: 'Trote muy suave y camina 5 min.' });
-      total = cum;
-    } else {
-      why = whyLine(it, ctx, l === 'r' ? 'recuperación en rojo: solo Z2 suave' : 'bici suave, sin esfuerzos');
+    } else if (l === 'r') {
+      why = whyLine(it, ctx, 'recuperación en rojo: solo Z2 suave, todo en posición normal');
       r(10, 'Calentamiento', N, '< 135', '85–90');
-      r(l === 'r' ? 20 : 25, 'Z2 baja', l === 'r' ? N : A + ' suave', '135–145', '88–92', l === 'r' ? 'Todo en posición normal.' : 'Aero suave en bloques de 10 min con 1 min normal.');
-      r(5, 'Cadencia ligera', N, '< 150', '95');
+      r(25, 'Z2 suave', N, '135–145', '85–90');
       r(5, 'Enfriamiento', N, '< 130', '85–90');
-      total = cum;
+    } else {
+      why = whyLine(it, ctx, 'bici suave de ~50 min: Z2 baja con aero suave y cadencia');
+      r(10, 'Calentamiento', N, '< 135', '85–90');
+      r(10, 'Z2 baja en aero', A, '135–145', '85–92', 'Aero suave, hombros y cuello sueltos.');
+      r(1, 'Posición normal', N, '< 140', '85');
+      r(10, 'Z2 baja en aero', A, '135–145', '85–92');
+      r(1, 'Posición normal', N, '< 140', '85');
+      cadSet();
+      r(6, 'Enfriamiento', N, '< 130', '85–90');
     }
-    var tips = ['Ruta sugerida: ' + (ROUTES[wd] || 'una ruta plana') + '. Cambia respecto a la última.',
-      'Marchas: en plano la que deje el pulso en zona a 85–90 rpm; guíate por pulso, no por velocidad.'];
-    tips = tips.concat(foodTips(ctx, total, mode === 'calidad' || mode === 'brick'));
-    tips.push('Al terminar: manda la foto del resumen de MyWhoosh y registra "Bici indoor" en el Garmin.');
-    return { why: why, rows: rows, table: true, tips: tips, meta: total + ' min' };
+    total = cum;
+    var tips = ['Ruta: ' + (ROUTES[wd] || 'una ruta plana') + '. Cambia respecto a la última.',
+      'Marchas (MyShift, empieza en la 15): en plano ~14–16, la que deje el pulso en rango a 85–90 rpm. Guíate por pulso, no por velocidad.',
+      'Aero en bloques de máximo 10 min con 1 min normal. Si molesta el sillín o el cuello, acorta el bloque.',
+      'Al terminar: manda la foto del resumen de MyWhoosh y registra "Bici indoor" en el Garmin.'];
+    return { why: why, rows: rows, table: true, tips: tips, fuel: fuel('bike', total, mode === 'calidad' || mode === 'brick', ctx), meta: total + ' min' };
   }
 
   /* ---------- FUERZA (Full Body en casa) ---------- */

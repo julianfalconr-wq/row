@@ -67,7 +67,7 @@
   function ctxFor(d) {
     if (ctxCache[d]) return ctxCache[d];
     var idx = ORDER.indexOf(d), prev = idx > 0 ? ORDER[idx - 1] : null;
-    var ctx = { weekday: d, padelIntense: d === 'tuesday', hardYesterday: !!(prev && (rh[prev] || []).some(function (x) { return PlanEngine.isHard(x); })) };
+    var ctx = { weekday: d, padelIntense: d === 'tuesday' };
     var jobs = [];
     if (d === today) {
       jobs.push(V.whoopDays(3).then(function (ds) { var t = (ds || []).filter(function (x) { return x.date === V.dayKey() && x.rec != null; })[0]; if (t) { ctx.rec = t.rec; ctx.sleepH = t.sleepH; } }).catch(function () {}));
@@ -93,6 +93,7 @@
     } else {
       h += b.rows.map(function (r, i) { return '<div class="pl-row" style="--i:' + i + '"><em>' + V.esc(r.t) + '</em><div><p><b>' + V.esc(r.name) + '</b>' + (r.hr ? ' <span class="pl-hr">' + V.esc(r.hr) + ' lpm</span>' : '') + '</p>' + (r.detail ? '<small>' + V.esc(r.detail) + '</small>' : '') + '</div></div>'; }).join('');
     }
+    if (b.fuel && b.fuel.length) h += '<div class="pl-fuel"><div class="pl-fh"><i data-lucide="droplets" style="width:16px;height:16px"></i>Coach de fueling</div>' + b.fuel.map(function (f, i) { return '<div class="pl-fr" style="--i:' + (i + b.rows.length) + '"><b>' + V.esc(f.h) + '</b><span>' + V.esc(f.t) + '</span></div>'; }).join('') + '</div>';
     if (b.tips && b.tips.length) h += '<div class="pl-tips">' + b.tips.map(function (t, i) { return '<p style="--i:' + (i + b.rows.length) + '"><i data-lucide="sparkles" style="width:15px;height:15px"></i>' + V.esc(t) + '</p>'; }).join('') + '</div>';
     return h;
   }
