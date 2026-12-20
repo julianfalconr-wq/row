@@ -4,7 +4,7 @@
    Read-only: never writes to the server. Safe to remove (one <script>). */
 (function () {
   'use strict';
-  var RACE = { name: 'Ixtapa Sprint', date: '2027-05-15', note: 'Triatlón · Ixtapa-Zihuatanejo' };
+  var RACE = { name: 'AsTri Ixtapa-Zihuatanejo', date: '2027-05-15', note: 'Triatlón olímpico' };
   var DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   var DISC = { swim: ['Nado', 'waves'], run: ['Correr', 'footprints'], bike: ['Bici', 'bike'], strength: ['Fuerza', 'dumbbell'], rest: ['Descanso', 'moon'] };
   var KIND = { easy: 'fácil', interval: 'intervalos', long: 'largo', technique: 'técnica', pace: 'ritmo', brick: 'combinado', auto: '', push: 'empuje', pull: 'jalón', legs: 'pierna', explosive: 'explosivo' };
