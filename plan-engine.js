@@ -36,22 +36,14 @@
     out.push({ h: 'Antes', t: before });
     var during;
     if (disc === 'swim') during = 'Agua en la orilla entre series. En alberca la energía va antes, no durante.';
-    else if (minutes < 60) during = 'Solo agua, un trago cada 15–20 min. No necesitas geles.';
+    else if (minutes < 60) during = 'Solo agua, un trago cada 15–20 min. No necesitas bebida con azúcar.';
     else {
       var easy = !hard, per = minutes <= 90 ? (easy ? 30 : 45) : minutes <= 150 ? (easy ? 45 : 60) : 60;
       var total = Math.round(per * minutes / 60), bits = [];
-      if (disc === 'bike') {
-        var gels = Math.max(0, Math.round((total - 30) / 30));
-        bits.push('Meta: ' + per + ' g de carbos por hora (~' + total + ' g en total).');
-        bits.push('Ánfora de 750 ml con 30 g de azúcar y ~1.5 g de sal (~590 mg de sodio; si usas tu electrolito de 1 g, sin sal), a tragos cada 10–15 min.');
-        if (gels) { var m = [], x = 25; while (x < minutes - 5 && m.length < gels) { m.push(x); x += 25; } bits.push('Más ' + gels + ' gel' + (gels > 1 ? 'es' : '') + ' casero' + (gels > 1 ? 's' : '') + ' de 30 g (min ' + m.join(', ') + ').'); }
-        bits.push('Agua sola aparte.');
-      } else {
-        var g2 = Math.max(1, Math.round(total / 30)), m2 = [], y = 35;
-        while (y <= minutes && m2.length < g2) { m2.push(y); y += 35; }
-        bits.push('Meta: ' + per + ' g de carbos por hora (~' + total + ' g en total): ' + g2 + ' gel' + (g2 > 1 ? 'es' : '') + ' de 30 g (min ' + m2.join(', ') + ').');
-        bits.push('Agua cada 20 min.' + (minutes >= 90 ? ' Sodio 300–500 mg por hora.' : ''));
-      }
+      var n = Math.max(1, Math.ceil(total / 45)), sug = Math.round(total / n);
+      bits.push('Meta: ' + per + ' g de carbos por hora (~' + total + ' g en total), todo en bebida casera.');
+      bits.push((n === 1 ? 'Una ánfora' : n + ' ánforas') + ' de 750 ml con ' + sug + ' g de azúcar y ~1.5 g de sal (~590 mg de sodio; si usas tu electrolito de 1 g, sin sal), a tragos cada 10–15 min.');
+      bits.push(disc === 'bike' ? 'Agua sola aparte.' : 'Llévala en botella o cinturón y toma cada 15–20 min.');
       during = bits.join(' ');
     }
     out.push({ h: 'Durante', t: during });
