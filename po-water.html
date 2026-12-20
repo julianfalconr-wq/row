@@ -801,8 +801,8 @@ html, body { background: transparent !important; }
     if (dateKeyStr === todayK) return 'Today';
     if (dateKeyStr === addDaysToKey(todayK, -1)) return 'Yesterday';
     const d = DayLib.parseDateKey(dateKeyStr);
-    const dows = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
-    const mons = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    const dows = ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'];
+    const mons = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
     return dows[d.getDay()] + ', ' + mons[d.getMonth()] + ' ' + d.getDate();
   }
   function todayCount() { return state.logs[viewDateKey] || 0; }
@@ -964,7 +964,7 @@ html, body { background: transparent !important; }
       days.push({ date: DayLib.parseDateKey(k), key: k, count: n });
     }
     list.innerHTML = days.map(({date, count}) => {
-      const dows = ['Sun','Mon','Tue','Wed','THU','Fri','Sat'];
+      const dows = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
       const lbl = dows[date.getDay()] + ' ' + (date.getMonth()+1) + '/' + date.getDate();
       const pct = Math.min(100, (count / target) * 100);
       const cls = (count >= target) ? '' : 'miss';

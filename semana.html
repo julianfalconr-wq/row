@@ -75,7 +75,7 @@
     V.icons();
   }
 
-  var SHORT = { monday: 'Bici de calidad', tuesday: 'Trote corto 25 min, pádel de 4 a 5 y yoga', wednesday: 'Clase con coach 6 pm', thursday: 'Z2 larga, brick cuando toque, pádel de 4 a 5', friday: 'Día tranquilo, trote fácil 30 min o reponer una sesión perdida', saturday: 'Largo fácil primero, de 10:30 a 14:00', sunday: 'Suave Z1 a Z2, de 10:30 a 14:00' };
+  var SHORT = { monday: 'Bici de calidad y fuerza', tuesday: 'Trote corto 25 min, pádel de 4 a 5 y yoga', wednesday: 'Trote fácil, fuerza corta y natación con coach 6 pm', thursday: 'Z2 larga, brick cuando toque, pádel de 4 a 5', friday: 'Día tranquilo, trote fácil 30 min o reponer una sesión perdida', saturday: 'Largo fácil, fuerza y nado por tu cuenta, de 10:30 a 14:00', sunday: 'Bici suave Z1 a Z2 y nado por tu cuenta, de 10:30 a 14:00' };
   function shortRule(n) { return SHORT[n.k] || String(n.t || '').replace(/\s*\([^)]*\)/g, '').replace(/;\s*/g, ', '); }
 
   function paintSide() {
