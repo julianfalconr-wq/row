@@ -91,3 +91,6 @@ table.v-t th:last-child,table.v-t td:last-child{padding-right:0}
 /* cifras: el número grande y dorado, la unidad pequeña y neutra */
 .v-stat b>span,.v-sum b>span{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit}
 .v-stat b small,.v-sum b small{font-size:.5em;font-weight:600;margin-left:3px;letter-spacing:0;-webkit-text-fill-color:var(--text-secondary);color:var(--text-secondary)}
+
+/* notas: el ícono (lucide lo reemplaza por <svg>) no se encoge y queda alineado con la 1.ª línea */
+.v-note>svg,.v-note>i{flex:none;width:18px;height:18px;margin-top:1px;color:#F2C94C}
