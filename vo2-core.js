@@ -17,7 +17,7 @@
   V.addDays = function (key, n) { var d = new Date(key + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   V.mondayOf = function (key) { var d = new Date(key + 'T12:00:00Z'), w = d.getUTCDay(); return V.addDays(key, w === 0 ? -6 : 1 - w); };
   V.daysToRace = function () { var n = new Date(V.dayKey() + 'T00:00:00Z'), t = new Date(V.RACE.date + 'T00:00:00Z'); return Math.max(0, Math.round((t - n) / 86400000)); };
-  V.fmtH = function (min) { min = Math.round(min || 0); return Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') + ' min'; };
+  V.fmtH = function (min) { min = Math.round(min || 0); return Math.floor(min / 60) + '<small> h </small>' + String(min % 60).padStart(2, '0') + '<small> min</small>'; };
   V.greeting = function () { var h = +new Date().toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false }); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; };
 
   var _rh;

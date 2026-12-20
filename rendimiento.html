@@ -52,7 +52,7 @@
       var a = d.a;
       if (!V.secret()) { $('sum').innerHTML = '<div class="v-empty">Sin conexión a Garmin todavía (abre Row desde tu dominio principal).</div>'; $('bars').innerHTML = ''; $('list').innerHTML = ''; return; }
       var min = 0, km = 0; a.forEach(function (x) { min += x.durationMin || 0; km += (x.distanceMeters || 0) / 1000; });
-      $('sum').innerHTML = '<div><b>' + V.fmtH(min) + '</b><span>Tiempo de entreno</span></div><div><b><span data-count="' + Math.round(km) + '">' + Math.round(km) + '</span> km</b><span>Distancia</span></div><div><b><span data-count="' + a.length + '">' + a.length + '</span></b><span>Sesiones</span></div>';
+      $('sum').innerHTML = '<div><b>' + V.fmtH(min) + '</b><span>Tiempo de entreno</span></div><div><b><span data-count="' + Math.round(km) + '">' + Math.round(km) + '</span><small> km</small></b><span>Distancia</span></div><div><b><span data-count="' + a.length + '">' + a.length + '</span></b><span>Sesiones</span></div>';
       var bk = bucket(p, d.from, d.to), idx = {}; bk.b.forEach(function (x, i) { idx[x.k] = i; });
       a.forEach(function (x) {
         var dk = (x.startLocal || '').slice(0, 10); if (!dk) return; var key = bk.daily ? dk : V.mondayOf(dk), i = idx[key]; if (i == null) return;

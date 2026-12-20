@@ -105,9 +105,13 @@ const req = (method, query, body, headers) => ({ method, query: query || {}, bod
   check('notification -> 202', res.statusCode === 202);
   res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, auth), res);
   const names = (res.body.result.tools || []).map((t) => t.name);
-  check('tools: get_daily_brief + get_row_data, all read-only', names.join(',') === 'get_daily_brief,get_row_data' && res.body.result.tools.every((t) => t.annotations.readOnlyHint));
+  check('tools: two read-only + one narrow write (set_daily_recommendation)', names.join(',') === 'get_daily_brief,get_row_data,set_daily_recommendation' && res.body.result.tools.filter((t) => t.name !== 'set_daily_recommendation').every((t) => t.annotations.readOnlyHint) && !res.body.result.tools.find((t) => t.name === 'set_daily_recommendation').annotations.readOnlyHint);
   res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_row_data', arguments: { resource: 'nope' } } }, auth), res);
   check('bad tool args -> isError, not a crash', res.statusCode === 200 && res.body.result.isError === true);
+  res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'set_daily_recommendation', arguments: { text: 'Hoy: bici suave 20 km.', headline: 'Recuperación alta', date: '2026-12-21' } } }, auth), res);
+  check('set_daily_recommendation stores only the recommendation row', res.body.result.isError === false && appState.coach_rec_v1 && appState.coach_rec_v1.data && appState.coach_rec_v1.data.text === 'Hoy: bici suave 20 km.' && appState.coach_rec_v1.data.date === '2026-12-21');
+  res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'set_daily_recommendation', arguments: { text: 'x'.repeat(1300) } } }, auth), res);
+  check('set_daily_recommendation rejects long text', res.body.result.isError === true);
   check('no plaintext secrets in app_state', !JSON.stringify(appState).includes('dash-secret-123'));
 
   // WHOOP server chain

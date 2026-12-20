@@ -1,5 +1,5 @@
 // =============================================================
-// Row connector — a READ-ONLY remote MCP server for Claude, plus the
+// Row connector — a remote MCP server (read-only except one narrow write) for Claude, plus the
 // small OAuth 2.1 authorization server it needs (DCR + PKCE S256,
 // public clients, rotating refresh tokens), all in ONE function to
 // stay within Vercel's 12-function cap. vercel.json rewrites:
@@ -12,7 +12,8 @@
 // Julián in his own browser (Claude never sees it). Codes and tokens
 // are HMAC-signed blobs (lib/server-store.js, ROW_SERVER_KEY); the only
 // state kept is the current refresh-token id per client, for rotation.
-// Nothing here can write Row data.
+// The ONLY write is set_daily_recommendation: one short text for today,
+// stored under the app_state key coach_rec_v1. Nothing else can be written.
 //
 // Env: ROW_SERVER_KEY, DASHBOARD_SECRET, SUPABASE_URL,
 // SUPABASE_SERVICE_KEY, GARMIN_PERSONAL_API_KEY, WHOOP_* (see libs).
@@ -216,6 +217,22 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
+  {
+    name: 'set_daily_recommendation',
+    title: 'Escribir la recomendación del día en Row',
+    description: 'Writes the coach recommendation that Row shows in the "Recomendación del día" card on Hoy. Only today\'s (or the given day\'s) recommendation text can be written; nothing else in Row is changed. Write in Spanish, direct and short, based on recovery, 7-day trend, sleep, what he did or missed this week, availability and restrictions.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'Recommendation, Spanish, max 1200 characters. Plain text; blank lines separate paragraphs.' },
+        headline: { type: 'string', description: 'Optional one-line summary (max 90 characters), e.g. "Día de volumen suave, recuperación alta".' },
+        date: { type: 'string', description: 'Day it applies to, YYYY-MM-DD. Default: today in his time zone.' },
+      },
+      required: ['text'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ];
 
 async function internalGet(origin, p) {
@@ -292,6 +309,19 @@ async function readResource(origin, args) {
   throw new Error('unknown resource');
 }
 
+export const REC_KEY = 'coach_rec_v1';
+async function setRecommendation(args) {
+  const text = String(args.text || '').replace(/\r/g, '').trim();
+  if (!text) throw new Error('text is required');
+  if (text.length > 1200) throw new Error('text too long (max 1200 characters)');
+  const headline = String(args.headline || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+  if (args.date && !DATE_RE.test(args.date)) throw new Error('date must be YYYY-MM-DD');
+  const date = args.date || new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TZ }).format(new Date());
+  const data = { date, headline, text, writtenAt: new Date().toISOString(), by: 'claude' };
+  await writeAppState(REC_KEY, data);
+  return { ok: true, date, saved: true };
+}
+
 async function callTool(origin, name, args) {
   args = args || {};
   if (name === 'get_daily_brief') {
@@ -299,10 +329,11 @@ async function callTool(origin, name, args) {
     return buildDailyBrief({ origin, date: args.date || null });
   }
   if (name === 'get_row_data') return readResource(origin, args);
+  if (name === 'set_daily_recommendation') return setRecommendation(args);
   throw new Error('unknown tool ' + name);
 }
 
-const INSTRUCTIONS = 'Row is Julián Falcón\'s personal training/health dashboard (triathlete, 16, Mexico City). This connector is read-only. For a morning message call get_daily_brief; use get_row_data for details. Dates are YYYY-MM-DD in America/Mexico_City.';
+const INSTRUCTIONS = 'Row is Julián Falcón\'s personal training/health dashboard (triathlete, 16, Mexico City). This connector is read-only except set_daily_recommendation, which writes today\'s coach recommendation shown on Row\'s Hoy page (Spanish, short, direct). For a morning message call get_daily_brief; use get_row_data for details. Dates are YYYY-MM-DD in America/Mexico_City.';
 
 async function rpc(origin, msg) {
   const id = msg.id;

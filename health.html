@@ -815,6 +815,7 @@ main {
 <body>
 
 <main>
+  <div class="v-head"><div><div class="v-eyebrow">Cuerpo y suplementos</div><h1 class="dash-title">Salud</h1></div></div>
   <!-- ===== WHOOP card ===== -->
   <style>
     .whoop-section { margin-bottom: 32px; }
@@ -974,7 +975,7 @@ main {
         }
         const r = rec && rec.records && rec.records[0] && rec.records[0].score;
         if (r) {
-          document.getElementById('whoopRecovery').textContent = Math.round(r.recovery_score||0) + '%';
+          document.getElementById('whoopRecovery').innerHTML = Math.round(r.recovery_score||0) + '<small>%</small>';
           document.getElementById('whoopHrv').textContent = Math.round(r.hrv_rmssd_milli||0);
           document.getElementById('whoopRhr').textContent = Math.round(r.resting_heart_rate||0);
           document.getElementById('whoopRecoverySub').textContent = r.recovery_score>=67?'high recovery':r.recovery_score>=34?'moderate':'low';
@@ -983,7 +984,7 @@ main {
         if (s && s.score && s.score.stage_summary) {
           const ss = s.score.stage_summary;
           const total = (ss.total_in_bed_time_milli||0) - (ss.total_awake_time_milli||0);
-          document.getElementById('whoopSleep').textContent = fmtMins(total);
+          document.getElementById('whoopSleep').innerHTML = (Math.round(total/360000)/10).toFixed(1) + '<small> h</small>';
           document.getElementById('whoopSleepSub').textContent = Math.round(s.score.sleep_performance_percentage||0) + '% perf';
           document.getElementById('whoopResp').textContent = (s.score.respiratory_rate||0).toFixed(1);
         }

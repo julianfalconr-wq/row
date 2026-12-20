@@ -18,7 +18,7 @@
 <style>
 :root { --surface-1: var(--bg-canvas); }
 html, body { margin: 0; background: var(--bg-canvas); color: var(--text-primary); font-family: var(--font); }
-.page { max-width: 1100px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 20px 40px; }
+.page { max-width: 1180px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 20px 40px; }
 h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; margin: 8px 0 4px; }
 .sub { color: var(--text-secondary); font-size: 15px; margin-bottom: 20px; }
 .tabs { display: inline-flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgba(0,0,0,.35); border: 1px solid var(--border-hairline); margin-bottom: 20px; }
@@ -26,7 +26,8 @@ h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; margin: 8px 0 4
 .tab.on { background: linear-gradient(180deg,#FBF3D0,#F2C94C); color: #14110a; }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .glass { background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.035)); border: 1px solid rgba(255,255,255,.09); border-radius: 24px; padding: 22px; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255,255,255,.06); }
-.glass h2 { margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-secondary); }
+.glass h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-secondary); }
+.glass h2::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #F2C94C; box-shadow: 0 0 12px rgba(242,201,76,.9); }
 .macro { margin-bottom: 14px; }
 .macro .t { display: flex; justify-content: space-between; font-weight: 700; font-size: 15px; margin-bottom: 6px; }
 .macro .t span { color: var(--text-secondary); font-weight: 600; }
@@ -55,6 +56,7 @@ h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; margin: 8px 0 4
 </head>
 <body>
 <div class="page">
+  <div class="v-eyebrow">Plan de comidas</div>
   <h1>Nutrición</h1>
   <div class="sub" id="dateLabel">—</div>
   <div class="tabs" role="tablist">
