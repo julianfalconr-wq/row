@@ -15,6 +15,8 @@
 <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
 <script src="topbar.js" defer></script>
 <script src="vo2-core.js"></script>
+<script src="plan-engine.js"></script>
+<script src="cronometer-lib.js" defer></script>
 <link rel="stylesheet" href="vo2-pages.css">
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
 <link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
@@ -61,18 +63,60 @@
     }).join('');
   }
 
+  var ctxCache = {};
+  function ctxFor(d) {
+    if (ctxCache[d]) return ctxCache[d];
+    var idx = ORDER.indexOf(d), prev = idx > 0 ? ORDER[idx - 1] : null;
+    var ctx = { weekday: d, padelIntense: d === 'tuesday', hardYesterday: !!(prev && (rh[prev] || []).some(function (x) { return PlanEngine.isHard(x); })) };
+    var jobs = [];
+    if (d === today) {
+      jobs.push(V.whoopDays(3).then(function (ds) { var t = (ds || []).filter(function (x) { return x.date === V.dayKey() && x.rec != null; })[0]; if (t) { ctx.rec = t.rec; ctx.sleepH = t.sleepH; } }).catch(function () {}));
+      jobs.push(new Promise(function (res) {
+        var tries = 0; (function go() {
+          if (!window.CronoLib) { if (tries++ < 15) return setTimeout(go, 200); return res(); }
+          CronoLib.fetchCronometerData().then(function (r) {
+            if (r && r.ok) { var t = CronoLib.loadTargets(), sums = CronoLib.sumNutrientsForDate(r.rows, r.headers, V.dayKey(), t), m = t.metrics.filter(function (x) { return x.id === 'energy'; })[0]; if (sums && sums.energy) { ctx.kcalToday = sums.energy; ctx.kcalTarget = m ? (m.max || m.min) : 0; } }
+            res();
+          }).catch(function () { res(); });
+        })();
+      }));
+    }
+    ctxCache[d] = Promise.all(jobs).then(function () { return ctx; });
+    return ctxCache[d];
+  }
+
+  function bodyHtml(b) {
+    var h = '<div class="pl-why">' + V.esc(b.why) + '</div>';
+    if (b.table) {
+      h += '<div class="pl-tw"><table class="pl-t"><thead><tr><th>Tiempo</th><th>Bloque</th><th>Posición</th><th>Pulso</th><th>Cadencia</th></tr></thead><tbody>' +
+        b.rows.map(function (r, i) { return '<tr style="--i:' + i + '"><td>' + V.esc(r.t) + '</td><td><b>' + V.esc(r.name) + '</b>' + (r.detail ? '<small>' + V.esc(r.detail) + '</small>' : '') + '</td><td>' + V.esc(r.pos || '') + '</td><td>' + V.esc(r.hr || '') + '</td><td>' + V.esc(r.cad || '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    } else {
+      h += b.rows.map(function (r, i) { return '<div class="pl-row" style="--i:' + i + '"><em>' + V.esc(r.t) + '</em><div><p><b>' + V.esc(r.name) + '</b>' + (r.hr ? ' <span class="pl-hr">' + V.esc(r.hr) + ' lpm</span>' : '') + '</p>' + (r.detail ? '<small>' + V.esc(r.detail) + '</small>' : '') + '</div></div>'; }).join('');
+    }
+    if (b.tips && b.tips.length) h += '<div class="pl-tips">' + b.tips.map(function (t, i) { return '<p style="--i:' + (i + b.rows.length) + '"><i data-lucide="sparkles" style="width:15px;height:15px"></i>' + V.esc(t) + '</p>'; }).join('') + '</div>';
+    return h;
+  }
+
+  var openKey = null;
   function paintDay() {
     var list = (rh[sel] || []).filter(function (x) { return x.discipline !== 'rest'; });
+    var ord = PlanEngine.ORDER;
+    list.sort(function (a, b) { return ord.indexOf(a.discipline) - ord.indexOf(b.discipline); });
     $('day').classList.remove('swap'); void $('day').offsetWidth; $('day').classList.add('swap');
     $('dayTitle').textContent = FULL[sel] + (sel === today ? ' · hoy' : '');
+    openKey = null;
     if (!list.length) { $('day').innerHTML = '<div class="v-empty">Día de descanso. Aprovecha para dormir bien y comer bien.</div>'; return; }
-    $('day').innerHTML = list.map(function (it) {
-      var m = V.DISC[it.discipline] || ['Sesión', 'activity', '#fff'], k = V.KIND[it.kind] || '';
-      var steps = STEPS[it.discipline + ':' + it.kind] || GENERIC;
-      return '<div style="margin-bottom:22px"><div class="v-ses" style="padding-top:0;border:0"><div class="v-ico" style="color:' + m[2] + '"><i data-lucide="' + m[1] + '" style="width:22px;height:22px"></i></div><div><b>' + m[0] + (k ? ' · ' + k : '') + (it.km ? ' · ' + it.km + ' km' : '') + '</b><span>' + V.esc(it.note || '') + '</span></div></div>' +
-        steps.map(function (s, i) { return '<div class="v-step"><em>' + (i + 1) + '</em><div><p><b>' + s[0] + '</b></p><small>' + s[1] + '</small></div></div>'; }).join('') + '</div>';
-    }).join('');
-    V.icons();
+    var mySel = sel;
+    ctxFor(sel).then(function (ctx) {
+      if (mySel !== sel) return;
+      $('day').innerHTML = list.map(function (it, n) {
+        var m = V.DISC[it.discipline] || ['Sesión', 'activity', '#fff'], b = PlanEngine.build(it, ctx);
+        var sub = [V.KIND[it.kind] || '', b && b.meta || ''].filter(Boolean).join(' · ');
+        return '<div class="pl-ses" data-k="' + n + '" style="--c:' + m[2] + ';--d:' + (n * 70) + 'ms"><button class="pl-head" type="button" aria-expanded="false"><span class="pl-ico"><i data-lucide="' + m[1] + '" style="width:22px;height:22px"></i></span><span class="pl-tt"><b>' + (b && b.title || m[0]) + '</b><small>' + V.esc(sub) + '</small></span><i class="pl-chev" data-lucide="chevron-down" style="width:20px;height:20px"></i></button>' +
+          '<div class="pl-body"><div class="pl-in">' + (b ? bodyHtml(b) : '<div class="pl-why">Sigue la nota del plan.</div>') + '</div></div></div>';
+      }).join('');
+      V.icons();
+    });
   }
 
   var SHORT = { monday: 'Bici de calidad y fuerza', tuesday: 'Trote corto 25 min, pádel de 4 a 5 y yoga', wednesday: 'Trote fácil, fuerza corta y natación con coach 6 pm', thursday: 'Z2 larga, brick cuando toque, pádel de 4 a 5', friday: 'Día tranquilo, trote fácil 30 min o reponer una sesión perdida', saturday: 'Largo fácil, fuerza y nado por tu cuenta, de 10:30 a 14:00', sunday: 'Bici suave Z1 a Z2 y nado por tu cuenta, de 10:30 a 14:00' };
@@ -90,6 +134,7 @@
     V.rhythm().then(function (r) {
       if (!r) { $('day').innerHTML = '<div class="v-empty">Sin conexión al plan todavía (abre Row desde tu dominio principal).</div>'; return; }
       rh = r; sel = today; paintStrip(); paintDay(); paintSide();
+      $('day').onclick = function (e) { var h = e.target.closest('.pl-head'); if (!h) return; var c = h.parentNode, open = !c.classList.contains('open'); c.classList.toggle('open', open); h.setAttribute('aria-expanded', open ? 'true' : 'false'); };
       $('strip').onclick = function (e) { var b = e.target.closest('[data-d]'); if (!b) return; sel = b.dataset.d; paintStrip(); paintDay(); };
     });
   });
