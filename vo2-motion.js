@@ -89,8 +89,7 @@
     var sl = c.querySelector(':scope > .v-slider');
     var fresh = !sl;
     if (fresh) { sl = document.createElement('i'); sl.className = 'v-slider'; c.insertBefore(sl, c.firstChild); c.classList.add('v-sliding'); }
-    var cr = c.getBoundingClientRect(), ar = a.getBoundingClientRect();
-    var x = ar.left - cr.left - c.clientLeft, y = ar.top - cr.top - c.clientTop, w = ar.width, h = ar.height;
+    var x = a.offsetLeft, y = a.offsetTop, w = a.offsetWidth, h = a.offsetHeight;
     if (fresh) {
       var L = c.__vsLast;
       sl.style.transition = 'none';
