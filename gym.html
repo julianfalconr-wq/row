@@ -4751,7 +4751,7 @@ img, video, canvas, svg { max-width: 100%; }
   // the weekly rhythm's strength days (Mon..Sun, Full Body or Rest), so Entreno
   // never disagrees with the Plan. Only runs in Full Body mode and only changes
   // state when the rotation differs.
-  (async function alignRotationToRhythm() {
+  async function alignRotationToRhythm() {
     try {
       if (currentStrengthMode() !== 'fullbody') return;
       const rot = weeklyRotationFromRhythm(await fetchWeeklyRhythm());
@@ -4764,7 +4764,8 @@ img, video, canvas, svg { max-width: 100%; }
       state.splitAnchor = { date: mondayKeyOf(DayLib.effectiveDateKey()), index: 0 };
       saveState(); renderAll();
     } catch (e) {}
-  })();
+  }
+  alignRotationToRhythm();
 
   // ============================================================
   // CLOUD SYNC via Supabase  (OPTIONAL — leave blank for local-only)
@@ -5138,6 +5139,7 @@ img, video, canvas, svg { max-width: 100%; }
       if (!error && data && data.data && Object.keys(data.data).length > 0) {
         pcLastSyncedJson = JSON.stringify(data.data);
         pcMaybeApplyRemote(data.data);
+        alignRotationToRhythm();
       } else if (Object.keys(pcCollectState()).length > 0) {
         pcSchedulePush();
       }
@@ -5154,6 +5156,7 @@ img, video, canvas, svg { max-width: 100%; }
         if (incoming === pcLastSyncedJson) return; // echo of our own push
         pcLastSyncedJson = incoming;
         pcMaybeApplyRemote(payload.new.data);
+        alignRotationToRhythm();
       })
       .subscribe();
   })();
