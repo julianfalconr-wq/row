@@ -68,8 +68,8 @@
   V.ring = function (pct, size, color, label) {
     var r = size / 2 - 9, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, pct || 0));
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="9"/>' +
-      '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * v / 100) + ' ' + c + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/>' +
-      '<text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-family="Inter,sans-serif" font-weight="800" font-size="' + size * 0.32 + '">' + (label == null ? v : label) + '</text></svg>';
+      '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="9" stroke-linecap="round" class="rfg" style="--len:' + c + '" stroke-dasharray="' + (c * v / 100) + ' ' + c + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/>' +
+      '<text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-family="Inter,sans-serif" font-weight="800" font-size="' + size * 0.32 + '"' + (label == null ? ' data-count="' + v + '"' : '') + '>' + (label == null ? v : label) + '</text></svg>';
   };
 
   /* RPE sheet (stored locally only) */

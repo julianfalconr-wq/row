@@ -50,7 +50,7 @@
       var a = d.a;
       if (!V.secret()) { $('sum').innerHTML = '<div class="v-empty">Sin conexión a Garmin todavía (abre Row desde tu dominio principal).</div>'; $('bars').innerHTML = ''; $('list').innerHTML = ''; return; }
       var min = 0, km = 0; a.forEach(function (x) { min += x.durationMin || 0; km += (x.distanceMeters || 0) / 1000; });
-      $('sum').innerHTML = '<div><b>' + V.fmtH(min) + '</b><span>Tiempo de entreno</span></div><div><b>' + Math.round(km) + ' km</b><span>Distancia</span></div><div><b>' + a.length + '</b><span>Sesiones</span></div>';
+      $('sum').innerHTML = '<div><b>' + V.fmtH(min) + '</b><span>Tiempo de entreno</span></div><div><b><span data-count="' + Math.round(km) + '">' + Math.round(km) + '</span> km</b><span>Distancia</span></div><div><b><span data-count="' + a.length + '">' + a.length + '</span></b><span>Sesiones</span></div>';
       var bk = bucket(p, d.from, d.to), idx = {}; bk.b.forEach(function (x, i) { idx[x.k] = i; });
       a.forEach(function (x) {
         var dk = (x.startLocal || '').slice(0, 10); if (!dk) return; var key = bk.daily ? dk : V.mondayOf(dk), i = idx[key]; if (i == null) return;
@@ -58,9 +58,9 @@
       });
       var max = 1; bk.b.forEach(function (x) { var s = 0; for (var k in x.t) s += x.t[k]; x.s = s; if (s > max) max = s; });
       $('barsTitle').textContent = bk.daily ? 'Volumen diario (horas)' : 'Volumen semanal (horas)';
-      $('bars').innerHTML = bk.b.map(function (x) {
+      $('bars').innerHTML = bk.b.map(function (x, bi) {
         var segs = Object.keys(COL).filter(function (k) { return x.t[k]; }).map(function (k) { return '<div style="height:' + (x.t[k] / max * 100) + '%;background:' + COL[k] + ';min-height:2px"></div>'; }).join('');
-        return '<div class="v-col"><span style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">' + (x.s ? (x.s / 60).toFixed(1) : '') + '</span><div style="display:flex;align-items:flex-end;width:100%;justify-content:center;flex:1"><div class="v-stack" style="height:100%;justify-content:flex-start">' + segs + '</div></div><small>' + x.label + '</small></div>';
+        return '<div class="v-col" style="--i:' + bi + '"><span style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">' + (x.s ? (x.s / 60).toFixed(1) : '') + '</span><div style="display:flex;align-items:flex-end;width:100%;justify-content:center;flex:1"><div class="v-stack" style="height:100%;justify-content:flex-start">' + segs + '</div></div><small>' + x.label + '</small></div>';
       }).join('');
       $('legend').innerHTML = Object.keys(COL).map(function (k) { return '<span><i style="background:' + COL[k] + '"></i>' + NAME[k] + '</span>'; }).join('');
       var recent = a.slice().sort(function (x, y) { return (y.startLocal || '').localeCompare(x.startLocal || ''); }).slice(0, 15);

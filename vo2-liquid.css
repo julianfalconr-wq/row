@@ -112,3 +112,51 @@ table.v-t tr:hover td{ background:rgba(255,255,255,.035); }
 .topbar-icon-btn{ width:44px; height:44px; border:0 !important; border-radius:50% !important; background:var(--lg-fill) !important;
   -webkit-backdrop-filter:var(--lg-blur); backdrop-filter:var(--lg-blur); box-shadow:0 1px 0 rgba(255,255,255,.35) inset, 0 8px 20px rgba(0,0,0,.35); }
 .topbar-icon-btn:hover{ background:linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.08)) !important; }
+
+/* =================== MOTION (paired with vo2-motion.js) =================== */
+.v-card{ transform:perspective(900px) translateY(var(--lift,0px)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)); transition:transform .22s ease-out, box-shadow .35s; will-change:transform; }
+.v-card:hover{ --lift:-2px; }
+.v-card::after{ background:radial-gradient(circle at var(--mx,12%) var(--my,0%), rgba(255,255,255,.17), transparent 52%), radial-gradient(80% 50% at 100% 110%, rgba(242,201,76,.07), transparent 60%) !important; }
+
+/* page transitions: fade + blur, content only (never the sidebar/topbar) */
+@keyframes vo2In{ from{ opacity:0; filter:blur(8px); transform:translateY(8px); } to{ opacity:1; filter:none; transform:none; } }
+body.vo2-in > *:not(#bottombar):not(#topbar):not(.chat-fab):not(.vo2-splash):not(script):not(style){ animation:vo2In .42s cubic-bezier(.2,.8,.2,1) both; }
+body.vo2-leave > *:not(#bottombar):not(#topbar):not(.chat-fab):not(.vo2-splash){ opacity:0 !important; filter:blur(8px); transform:translateY(-6px); transition:opacity .16s ease-in, filter .16s ease-in, transform .16s ease-in; animation:none !important; }
+
+/* word reveal */
+.vw{ display:inline-block; overflow:hidden; vertical-align:bottom; padding-bottom:.14em; margin-bottom:-.14em; }
+.vw > span{ display:inline-block; transform:translateY(112%); animation:vwUp .65s cubic-bezier(.2,.8,.2,1) forwards; animation-delay:var(--d,0ms); }
+@keyframes vwUp{ to{ transform:none; } }
+
+/* rings draw in, bars grow */
+.rfg{ animation:ringFill .75s cubic-bezier(.2,.8,.2,1) both; animation-delay:.12s; }
+@keyframes ringFill{ from{ stroke-dasharray:0 var(--len); } }
+.v-stack{ transform-origin:bottom; animation:growY .6s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i,0) * 45ms); }
+@keyframes growY{ from{ transform:scaleY(0); opacity:.2; } }
+.v-bar i{ transform-origin:left; animation:growX .8s cubic-bezier(.2,.8,.2,1) both; animation-delay:.2s; }
+@keyframes growX{ from{ transform:scaleX(0); } }
+
+/* confirm pulse */
+.pulse{ animation:vPulse .6s ease-out; }
+@keyframes vPulse{ 0%{ box-shadow:0 0 0 0 rgba(123,224,168,.6); } 100%{ box-shadow:0 0 0 18px rgba(123,224,168,0); } }
+.v-check.pulse .v-box{ animation:vPulseGold .55s ease-out; }
+@keyframes vPulseGold{ 0%{ box-shadow:0 0 0 0 rgba(242,201,76,.65); transform:scale(.85); } 60%{ transform:scale(1.12); } 100%{ box-shadow:0 0 0 14px rgba(242,201,76,0); transform:none; } }
+
+/* expand day: steps cascade */
+.swap .v-ses, .swap .v-step{ animation:stepIn .34s cubic-bezier(.2,.8,.2,1) both; }
+.swap .v-step:nth-child(2){ animation-delay:.04s } .swap .v-step:nth-child(3){ animation-delay:.08s } .swap .v-step:nth-child(4){ animation-delay:.12s } .swap .v-step:nth-child(5){ animation-delay:.16s }
+@keyframes stepIn{ from{ opacity:0; transform:translateY(10px); filter:blur(4px); } }
+
+/* splash (once per session) */
+.vo2-splash{ position:fixed; inset:0; z-index:300; display:grid; place-content:center; justify-items:center; gap:16px; background:#08080a; transition:opacity .38s ease, filter .38s ease; }
+.vo2-splash.out{ opacity:0; filter:blur(10px); pointer-events:none; }
+.vo2-splash-logo{ font:800 44px Inter,sans-serif; letter-spacing:.32em; padding-left:.32em; background:var(--gold-text); -webkit-background-clip:text; background-clip:text; color:transparent; animation:splashIn .6s cubic-bezier(.2,.8,.2,1) both; }
+.vo2-splash-bar{ width:120px; height:3px; border-radius:3px; background:rgba(255,255,255,.12); overflow:hidden; }
+.vo2-splash-bar i{ display:block; height:100%; background:linear-gradient(90deg,#9C7A1E,#FFE9A6); animation:splashBar .65s ease-out both; }
+@keyframes splashIn{ from{ opacity:0; transform:scale(.92); letter-spacing:.5em; } }
+@keyframes splashBar{ from{ transform:translateX(-100%); } }
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{ animation:none !important; transition-duration:.01ms !important; }
+  .vw > span{ transform:none; }
+}

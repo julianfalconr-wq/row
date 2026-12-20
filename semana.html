@@ -61,6 +61,7 @@
 
   function paintDay() {
     var list = (rh[sel] || []).filter(function (x) { return x.discipline !== 'rest'; });
+    $('day').classList.remove('swap'); void $('day').offsetWidth; $('day').classList.add('swap');
     $('dayTitle').textContent = FULL[sel] + (sel === today ? ' · hoy' : '');
     if (!list.length) { $('day').innerHTML = '<div class="v-empty">Día de descanso. Aprovecha para dormir bien y comer bien.</div>'; return; }
     $('day').innerHTML = list.map(function (it) {

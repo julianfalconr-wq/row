@@ -39,7 +39,7 @@
     $('eyebrow').textContent = V.DAYS_ES[V.todayIdx()] + ' · ' + new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' });
     $('title').textContent = V.greeting() + ', Julián';
     var d = new Date(V.RACE.date + 'T12:00:00Z').toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    $('race').innerHTML = art + '<div class="tag">Objetivo de temporada</div><div class="big">' + V.esc(V.RACE.name) + '</div><div class="meta"><span class="v-pill">' + d + '</span><span class="v-pill gold">Faltan ' + V.daysToRace() + ' días</span><span class="v-pill">' + V.esc(V.RACE.note) + '</span></div>';
+    $('race').innerHTML = art + '<div class="tag">Objetivo de temporada</div><div class="big">' + V.esc(V.RACE.name) + '</div><div class="meta"><span class="v-pill">' + d + '</span><span class="v-pill gold">Faltan <span data-count="' + V.daysToRace() + '">' + V.daysToRace() + '</span> días</span><span class="v-pill">' + V.esc(V.RACE.note) + '</span></div>';
   }
 
   var done = function () { try { return JSON.parse(localStorage.getItem('hoy:done:' + todayKey)) || {}; } catch (e) { return {}; } };
@@ -53,7 +53,7 @@
     var z = V.zone(latest.rec);
     var sl = days[0] && days[0].sleepH != null ? days[0] : (days.filter(function (d) { return d.sleepH != null; })[0] || {});
     el.innerHTML = '<div class="v-ringrow">' + V.ring(latest.rec, 130, z.c) + '<div><b style="font:700 18px Inter">' + z.t + '</b><div class="v-muted">Recuperación WHOOP</div></div></div>' +
-      '<div class="v-stat"><div><b>' + (sl.sleepH != null ? sl.sleepH + ' h' : '—') + '</b><span>Sueño</span></div><div><b>' + (latest.hrv != null ? latest.hrv + ' ms' : '—') + '</b><span>HRV</span></div><div><b>' + (latest.rhr != null ? latest.rhr : '—') + '</b><span>FC reposo</span></div></div>';
+      '<div class="v-stat"><div><b>' + (sl.sleepH != null ? '<span data-count="' + sl.sleepH + '" data-dec="1">' + sl.sleepH + '</span> h' : '—') + '</b><span>Sueño</span></div><div><b>' + (latest.hrv != null ? '<span data-count="' + latest.hrv + '">' + latest.hrv + '</span> ms' : '—') + '</b><span>HRV</span></div><div><b>' + (latest.rhr != null ? latest.rhr : '—') + '</b><span>FC reposo</span></div></div>';
     paintNotes();
   }
 
@@ -90,6 +90,7 @@
           localStorage.setItem('hoy:rpe:' + todayKey, JSON.stringify(log));
         } catch (x) {}
         paintSessions(rh);
+        var nb = $('ses').querySelector('button[data-i="' + b.dataset.i + '"]'); if (window.vo2Pulse) vo2Pulse(nb);
       });
     };
   }
@@ -115,6 +116,7 @@
       var c = e.target.closest('.v-check'); if (!c) return;
       try { var t = JSON.parse(localStorage.getItem('stack:taken:' + key)) || {}; if (t[c.dataset.id]) delete t[c.dataset.id]; else t[c.dataset.id] = Date.now(); localStorage.setItem('stack:taken:' + key, JSON.stringify(t)); } catch (x) {}
       paintTasks();
+      var nc = $('tasks').querySelector('[data-id="' + c.dataset.id + '"]'); if (nc && nc.classList.contains('on') && window.vo2Pulse) vo2Pulse(nc);
     };
   }
 

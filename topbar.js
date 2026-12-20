@@ -770,6 +770,11 @@ body {
       l2.id = 'vo2-liquid-link'; l2.rel = 'stylesheet'; l2.href = 'vo2-liquid.css';
       document.head.appendChild(l2);
     }
+    if (!document.getElementById('vo2-motion-script')) {
+      const sm = document.createElement('script');
+      sm.id = 'vo2-motion-script'; sm.src = 'vo2-motion.js'; sm.defer = true;
+      document.head.appendChild(sm);
+    }
   }
 
   // One shared SVG filter for every ring gauge's glow (Today's Score,

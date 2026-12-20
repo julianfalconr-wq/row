@@ -1,0 +1,99 @@
+/* vo2-motion.js — interaction + motion layer (magnetic controls, card tilt with light,
+   count-up numbers, word reveal, page transitions, one-time splash).
+   Everything respects prefers-reduced-motion. Delete the loader in topbar.js to remove. */
+(function () {
+  'use strict';
+  if (window.__vo2Motion) return; window.__vo2Motion = true;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var fine = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  /* ---- count-up for [data-count] ---- */
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  function countUp(el) {
+    if (el.__cu) return; el.__cu = true;
+    var to = parseFloat(el.getAttribute('data-count')); if (isNaN(to)) return;
+    var dec = +(el.getAttribute('data-dec') || 0), suf = el.getAttribute('data-suf') || '';
+    if (reduce) { el.textContent = to.toFixed(dec) + suf; return; }
+    var t0 = performance.now(), dur = 800;
+    (function step(now) {
+      var p = Math.min(1, (now - t0) / dur);
+      el.textContent = (to * ease(p)).toFixed(dec) + suf;
+      if (p < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  function scan(root) { if (root.nodeType !== 1) return; if (root.hasAttribute && root.hasAttribute('data-count')) countUp(root); root.querySelectorAll && root.querySelectorAll('[data-count]').forEach(countUp); }
+
+  /* ---- word reveal for .v-title ---- */
+  var revealing = false;
+  function reveal(el) {
+    if (reduce || el.__rv === el.textContent) return;
+    var txt = el.textContent; if (!txt.trim()) return;
+    revealing = true;
+    el.innerHTML = txt.split(/\s+/).map(function (w, i) { return '<span class="vw"><span style="--d:' + (80 + i * 70) + 'ms">' + w.replace(/[&<>]/g, '') + '</span></span>'; }).join(' ');
+    el.__rv = el.textContent; revealing = false;
+  }
+  function revealAll() { document.querySelectorAll('.v-title').forEach(reveal); }
+
+  /* ---- magnetic controls ---- */
+  var MAG = '.v-btn,.v-tab,.v-day,.topbar-water-add,.topbar-icon-btn,.bottombar-tab';
+  var magEl = null;
+  function resetMag(el) { if (!el) return; el.style.transition = 'transform .45s cubic-bezier(.34,1.56,.64,1)'; el.style.transform = ''; }
+  function onMove(e) {
+    var m = e.target.closest && e.target.closest(MAG);
+    if (m !== magEl) { resetMag(magEl); magEl = m; }
+    if (m) {
+      var r = m.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      var k = 0.22, mx = Math.max(-7, Math.min(7, dx * k)), my = Math.max(-7, Math.min(7, dy * k));
+      m.style.transition = 'transform .12s ease-out'; m.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
+    }
+    var c = e.target.closest && e.target.closest('.v-card');
+    if (c) {
+      var b = c.getBoundingClientRect(), px = (e.clientX - b.left) / b.width, py = (e.clientY - b.top) / b.height;
+      c.style.setProperty('--mx', (px * 100).toFixed(1) + '%'); c.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+      c.style.setProperty('--ry', ((px - .5) * 5).toFixed(2) + 'deg'); c.style.setProperty('--rx', ((.5 - py) * 4).toFixed(2) + 'deg');
+      c.__tilt = true;
+    }
+    if (window.__tiltEl && window.__tiltEl !== c) leaveCard(window.__tiltEl);
+    window.__tiltEl = c || null;
+  }
+  function leaveCard(c) { c.style.setProperty('--rx', '0deg'); c.style.setProperty('--ry', '0deg'); c.style.removeProperty('--mx'); c.style.removeProperty('--my'); }
+
+  /* ---- page transitions ---- */
+  function onClick(e) {
+    if (reduce || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest('a[href]'); if (!a || a.target || a.hasAttribute('download')) return;
+    var u; try { u = new URL(a.href, location.href); } catch (x) { return; }
+    if (u.origin !== location.origin || !/\.html$/.test(u.pathname) || (u.pathname === location.pathname && u.hash)) return;
+    e.preventDefault(); document.body.classList.add('vo2-leave');
+    setTimeout(function () { location.href = u.href; }, 170);
+  }
+
+  /* ---- one-time splash per session ---- */
+  function splash() {
+    if (reduce) return; try { if (sessionStorage.getItem('vo2:splash')) return; sessionStorage.setItem('vo2:splash', '1'); } catch (e) { return; }
+    var s = document.createElement('div'); s.className = 'vo2-splash';
+    s.innerHTML = '<div class="vo2-splash-logo">ROW</div><div class="vo2-splash-bar"><i></i></div>';
+    document.body.appendChild(s);
+    setTimeout(function () { s.classList.add('out'); setTimeout(function () { s.remove(); }, 380); }, 650);
+  }
+
+  window.vo2Reveal = reveal; window.vo2Pulse = function (el) { if (!el) return; el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); };
+
+  function init() {
+    document.body.classList.add('vo2-in');
+    scan(document.body); revealAll();
+    new MutationObserver(function (ms) {
+      if (revealing) return;
+      ms.forEach(function (m) {
+        m.addedNodes.forEach(scan);
+        var t = m.target && m.target.closest && m.target.closest('.v-title');
+        if (t && t.__rv !== t.textContent) reveal(t);
+      });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    if (fine && !reduce) { document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', function () { resetMag(magEl); if (window.__tiltEl) leaveCard(window.__tiltEl); }, true); }
+    document.addEventListener('click', onClick);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) document.body.classList.remove('vo2-leave'); });
+    splash();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
