@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="lock.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
+<title>Plan — Row</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="row-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="daylib.js"></script>
+<script src="sync.js" defer></script>
+<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
+<script src="topbar.js" defer></script>
+<script src="vo2-core.js"></script>
+<link rel="stylesheet" href="vo2-pages.css">
+</head>
+<body>
+<div class="v-page">
+  <div class="v-head"><div><div class="v-eyebrow">Plan semanal</div><h1 class="v-title">Tu semana</h1></div></div>
+  <div class="v-grid">
+    <section class="v-c12"><div class="v-strip" id="strip"></div></section>
+    <section class="v-card v-c8"><h3 id="dayTitle">Día</h3><div id="day"><div class="v-empty">Cargando…</div></div></section>
+    <div class="v-c4" style="display:grid;gap:16px;align-content:start">
+      <section class="v-card"><h3>Enfoque de la semana</h3><div id="focus"></div></section>
+      <section class="v-card"><h3>Reglas del plan</h3><div id="rules"></div></section>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var ORDER = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  var ABBR = { monday: 'Lun', tuesday: 'Mar', wednesday: 'Mié', thursday: 'Jue', friday: 'Vie', saturday: 'Sáb', sunday: 'Dom' };
+  var FULL = { monday: 'Lunes', tuesday: 'Martes', wednesday: 'Miércoles', thursday: 'Jueves', friday: 'Viernes', saturday: 'Sábado', sunday: 'Domingo' };
+  var STEPS = {
+    'run:easy': [['Calienta', '5–10 min caminando y movilidad de cadera y tobillo.'], ['Trote suave', 'Ritmo en el que puedas platicar (Z2). Sin prisa.'], ['Baja el ritmo', 'Últimos 3–5 min más lento.'], ['Enfría', 'Camina 5 min y estira suave.']],
+    'run:long': [['Calienta', '10 min muy suaves.'], ['Bloque largo', 'Ritmo cómodo y constante. Lleva agua y toma cada 20–25 min.'], ['Revisa', 'Si te falta el aire para hablar, baja el ritmo.'], ['Enfría', '5–10 min caminando y estira.']],
+    'run:interval': [['Calienta', '10–15 min suaves con 3 rectas cortas.'], ['Intervalos', 'Repeticiones rápidas pero controladas, con descanso trotando suave.'], ['Enfría', '10 min muy suaves.']],
+    'bike:easy': [['Arranca', '10 min fáciles para entrar en calor.'], ['Rodaje suave', 'Z1–Z2, cadencia cómoda, sin picos de esfuerzo.'], ['Hidrátate', 'Toma agua cada 15–20 min.'], ['Cierra', '5 min muy suaves.']],
+    'bike:interval': [['Calienta', '10–15 min progresivos.'], ['Calidad', 'Bloques firmes con recuperación suave entre cada uno.'], ['Cierra', '10 min muy suaves.']],
+    'bike:long': [['Arranca', '15 min fáciles.'], ['Z2 larga', 'Ritmo constante y cómodo. Come algo si pasa de 60–90 min.'], ['Cierra', '10 min suaves y estira.']],
+    'swim:technique': [['Calienta', '200–300 m fáciles.'], ['Técnica', 'Sigue los ejercicios del coach: posición del cuerpo, brazada y respiración.'], ['Suave final', '100–200 m muy relajados.']],
+    'strength:fullbody': [['Calienta', '5–8 min de movilidad y activación.'], ['Bloque principal', 'Ejercicios de cuerpo completo con buena técnica; 2–3 series cada uno.'], ['Core', '5–10 min de core.'], ['Estira', '5 min.']]
+  };
+  var GENERIC = [['Calienta', '5–10 min suaves.'], ['Sesión principal', 'Sigue la nota del plan.'], ['Enfría', '5 min y estira.']];
+
+  var rh = null, sel = null, today = V.DAYS[V.todayIdx()];
+
+  function dots(list) { return list.filter(function (x) { return x.discipline !== 'rest'; }).map(function (x) { return '<i style="background:' + (V.DISC[x.discipline] || V.DISC.rest)[2] + '"></i>'; }).join(''); }
+
+  function paintStrip() {
+    var mon = V.mondayOf(V.dayKey());
+    $('strip').innerHTML = ORDER.map(function (d, i) {
+      var key = V.addDays(mon, i), n = +key.slice(8);
+      return '<button class="v-day ' + (d === sel ? 'on ' : '') + (d === today ? 'today' : '') + '" data-d="' + d + '"><small>' + ABBR[d] + '</small><b>' + n + '</b><div class="v-dots">' + dots(rh[d] || []) + '</div></button>';
+    }).join('');
+  }
+
+  function paintDay() {
+    var list = (rh[sel] || []).filter(function (x) { return x.discipline !== 'rest'; });
+    $('dayTitle').textContent = FULL[sel] + (sel === today ? ' · hoy' : '');
+    if (!list.length) { $('day').innerHTML = '<div class="v-empty">Día de descanso. Aprovecha para dormir bien y comer bien.</div>'; return; }
+    $('day').innerHTML = list.map(function (it) {
+      var m = V.DISC[it.discipline] || ['Sesión', 'activity', '#fff'], k = V.KIND[it.kind] || '';
+      var steps = STEPS[it.discipline + ':' + it.kind] || GENERIC;
+      return '<div style="margin-bottom:22px"><div class="v-ses" style="padding-top:0;border:0"><div class="v-ico" style="color:' + m[2] + '"><i data-lucide="' + m[1] + '" style="width:22px;height:22px"></i></div><div><b>' + m[0] + (k ? ' · ' + k : '') + (it.km ? ' · ' + it.km + ' km' : '') + '</b><span>' + V.esc(it.note || '') + '</span></div></div>' +
+        steps.map(function (s, i) { return '<div class="v-step"><em>' + (i + 1) + '</em><div><p><b>' + s[0] + '</b></p><small>' + s[1] + '</small></div></div>'; }).join('') + '</div>';
+    }).join('');
+    V.icons();
+  }
+
+  function paintSide() {
+    var ses = 0, run = 0, bike = 0, swim = 0, str = 0, notes = [];
+    ORDER.forEach(function (d) { (rh[d] || []).forEach(function (x) { if (x.discipline === 'rest') return; ses++; if (x.discipline === 'run') run += x.km || 0; if (x.discipline === 'bike') bike += x.km || 0; if (x.discipline === 'swim') swim++; if (x.discipline === 'strength') str++; if (x.note && notes.indexOf(x.note) < 0 && x.discipline !== 'strength') notes.push({ d: FULL[d], t: x.note }); }); });
+    $('focus').innerHTML = '<div class="v-stat" style="margin-top:0"><div><b>' + ses + '</b><span>Sesiones</span></div><div><b>' + run + ' km</b><span>Correr</span></div><div><b>' + bike + ' km</b><span>Bici</span></div><div><b>' + swim + '</b><span>Nado</span></div><div><b>' + str + '</b><span>Fuerza</span></div></div>';
+    $('rules').innerHTML = notes.map(function (n) { return '<div class="v-note"><i data-lucide="check" style="width:18px;height:18px"></i><div><b style="color:#fff">' + n.d + '</b><br>' + V.esc(n.t) + '</div></div>'; }).join('') || '<div class="v-empty">Sin notas.</div>';
+    V.icons();
+  }
+
+  V.whenReady(function () {
+    V.rhythm().then(function (r) {
+      if (!r) { $('day').innerHTML = '<div class="v-empty">Sin conexión al plan todavía (abre Row desde tu dominio principal).</div>'; return; }
+      rh = r; sel = today; paintStrip(); paintDay(); paintSide();
+      $('strip').onclick = function (e) { var b = e.target.closest('[data-d]'); if (!b) return; sel = b.dataset.d; paintStrip(); paintDay(); };
+    });
+  });
+})();
+</script>
+</body>
+</html>

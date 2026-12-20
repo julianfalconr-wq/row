@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="lock.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
+<title>Recuperación — Row</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="row-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="daylib.js"></script>
+<script src="sync.js" defer></script>
+<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
+<script src="topbar.js" defer></script>
+<script src="vo2-core.js"></script>
+<link rel="stylesheet" href="vo2-pages.css">
+</head>
+<body>
+<div class="v-page">
+  <div class="v-head"><div><div class="v-eyebrow">Datos de WHOOP</div><h1 class="v-title">Recuperación</h1></div></div>
+  <div class="v-grid">
+    <section class="v-card v-c5"><h3>Check-in de la mañana</h3><div id="chk"></div></section>
+    <section class="v-card v-c7"><h3>Hoy</h3><div id="now"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c12"><h3>Últimos 10 días</h3><div class="v-scroll" id="tbl"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c12"><h3>HRV (ms)</h3><div id="spark"></div></section>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var key = 'rec:checkin:' + V.dayKey();
+  var F = [['mood', 'Ánimo'], ['energy', 'Energía'], ['legs', 'Piernas pesadas'], ['sore', 'Dolor muscular']];
+
+  function paintCheck() {
+    var v = {}; try { v = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
+    $('chk').innerHTML = F.map(function (f) { return '<div class="v-slider"><label><span>' + f[1] + '</span><b id="o_' + f[0] + '">' + (v[f[0]] || '—') + '</b></label><input type="range" min="1" max="5" step="1" value="' + (v[f[0]] || 3) + '" data-f="' + f[0] + '"></div>'; }).join('') + '<div class="v-muted" style="margin-top:6px">1 = muy mal · 5 = muy bien. Se guarda en este dispositivo.</div>';
+    $('chk').oninput = function (e) {
+      var f = e.target.dataset.f; if (!f) return; v[f] = +e.target.value; $('o_' + f).textContent = v[f];
+      try { localStorage.setItem(key, JSON.stringify(v)); } catch (x) {}
+    };
+  }
+
+  function spark(rows) {
+    var pts = rows.filter(function (r) { return r.hrv != null; }).reverse();
+    if (pts.length < 2) { $('spark').innerHTML = '<div class="v-empty">Faltan datos.</div>'; return; }
+    var w = 800, h = 150, p = 14, mx = Math.max.apply(null, pts.map(function (r) { return r.hrv; })), mn = Math.min.apply(null, pts.map(function (r) { return r.hrv; }));
+    var xs = function (i) { return p + i * (w - 2 * p) / (pts.length - 1); }, ys = function (v) { return h - p - (v - mn) / Math.max(1, mx - mn) * (h - 2 * p); };
+    var d = pts.map(function (r, i) { return (i ? 'L' : 'M') + xs(i) + ' ' + ys(r.hrv); }).join(' ');
+    $('spark').innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto"><path d="' + d + ' L' + xs(pts.length - 1) + ' ' + h + ' L' + xs(0) + ' ' + h + 'Z" fill="rgba(242,201,76,.10)"/><path d="' + d + '" fill="none" stroke="#F2C94C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      pts.map(function (r, i) { return '<circle cx="' + xs(i) + '" cy="' + ys(r.hrv) + '" r="4" fill="#F2C94C"/><text x="' + xs(i) + '" y="' + (ys(r.hrv) - 10) + '" text-anchor="middle" fill="#fff" font-size="12" font-family="Inter">' + r.hrv + '</text>'; }).join('') + '</svg>';
+  }
+
+  V.whenReady(function () {
+    paintCheck();
+    V.whoopDays(12).then(function (days) {
+      if (!days) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">Conecta WHOOP en Salud para ver tus datos.</div>'; $('spark').innerHTML = ''; return; }
+      var rows = days.slice(0, 10), t = rows.filter(function (r) { return r.rec != null; })[0];
+      if (t) { var z = V.zone(t.rec); $('now').innerHTML = '<div class="v-ringrow">' + V.ring(t.rec, 130, z.c) + '<div><b style="font:700 20px Inter">' + z.t + '</b><div class="v-muted">HRV ' + (t.hrv != null ? t.hrv + ' ms' : '—') + ' · FC reposo ' + (t.rhr != null ? t.rhr : '—') + '</div></div></div>'; }
+      $('tbl').innerHTML = '<table class="v-t"><thead><tr><th>Día</th><th>Sueño</th><th>Calidad</th><th>Recuperación</th><th>HRV</th><th>FC reposo</th></tr></thead><tbody>' + rows.map(function (r) {
+        var z = V.zone(r.rec), dn = V.DAYS_ES[new Date(r.date + 'T12:00:00Z').getUTCDay()].slice(0, 3) + ' ' + r.date.slice(8);
+        return '<tr><td>' + dn + '</td><td>' + (r.sleepH != null ? r.sleepH + ' h' : '—') + '</td><td>' + (r.sleepPerf != null ? r.sleepPerf + '%' : '—') + '</td><td>' + (z ? '<span class="z" style="background:' + z.c + '"></span>' + r.rec + '%' : '—') + '</td><td>' + (r.hrv != null ? r.hrv + ' ms' : '—') + '</td><td>' + (r.rhr != null ? r.rhr : '—') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+      spark(rows);
+    }).catch(function () { $('now').innerHTML = '<div class="v-empty">No pude leer WHOOP.</div>'; });
+  });
+})();
+</script>
+</body>
+</html>

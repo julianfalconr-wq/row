@@ -1,0 +1,90 @@
+/* vo2-core.js — shared data helpers for the redesigned pages (Hoy, Plan, Rendimiento, Recuperación).
+   Read-only: only GETs. Secret / WHOOP token come from this origin's localStorage (never logged). */
+(function () {
+  'use strict';
+  var TZ = 'America/Mexico_City';
+  var V = window.V = {};
+  V.RACE = { name: 'AsTri Ixtapa-Zihuatanejo', date: '2027-05-15', note: 'Triatlón olímpico' };
+  V.DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  V.DAYS_ES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  V.DISC = { swim: ['Nado', 'waves', '#5BC8F5'], bike: ['Bici', 'bike', '#F2C94C'], run: ['Correr', 'footprints', '#7BE0A8'], strength: ['Fuerza', 'dumbbell', '#C9A7FF'], rest: ['Descanso', 'moon', '#8A8A93'] };
+  V.KIND = { easy: 'fácil', interval: 'intervalos', long: 'largo', technique: 'técnica', pace: 'ritmo', brick: 'combinado', fullbody: 'cuerpo completo', auto: '', push: 'empuje', pull: 'jalón', legs: 'pierna', explosive: 'explosivo' };
+
+  V.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  V.secret = function () { try { return localStorage.getItem('dashboard:secret') || ''; } catch (e) { return ''; } };
+  V.dayKey = function (d) { return (d || new Date()).toLocaleDateString('en-CA', { timeZone: TZ }); };
+  V.todayIdx = function () { return new Date(new Date().toLocaleString('en-US', { timeZone: TZ })).getDay(); };
+  V.addDays = function (key, n) { var d = new Date(key + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  V.mondayOf = function (key) { var d = new Date(key + 'T12:00:00Z'), w = d.getUTCDay(); return V.addDays(key, w === 0 ? -6 : 1 - w); };
+  V.daysToRace = function () { var n = new Date(V.dayKey() + 'T00:00:00Z'), t = new Date(V.RACE.date + 'T00:00:00Z'); return Math.max(0, Math.round((t - n) / 86400000)); };
+  V.fmtH = function (min) { min = Math.round(min || 0); return Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') + ' min'; };
+  V.greeting = function () { var h = +new Date().toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false }); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; };
+
+  var _rh;
+  V.rhythm = function () {
+    if (_rh) return _rh;
+    var s = V.secret();
+    _rh = !s ? Promise.resolve(null) : fetch('/api/sync-state?resource=weekly-rhythm', { headers: { 'x-dashboard-secret': s } })
+      .then(function (r) { return r.json(); }).then(function (j) { return (j && j.ok && j.rhythm) || null; }).catch(function () { return null; });
+    return _rh;
+  };
+
+  V.garmin = function (from, to) {
+    var s = V.secret(); if (!s) return Promise.resolve(null);
+    var chunks = [], a = from;
+    while (a <= to) { var b = V.addDays(a, 30); if (b > to) b = to; chunks.push([a, b]); a = V.addDays(b, 1); }
+    return Promise.all(chunks.map(function (c) {
+      return fetch('/api/sync-state?resource=garmin-activities&from=' + c[0] + '&to=' + c[1], { headers: { 'x-dashboard-secret': s } })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return (j && j.activities) || []; }).catch(function () { return []; });
+    })).then(function (parts) { return [].concat.apply([], parts); });
+  };
+  V.discOf = function (a) {
+    var k = String(a.typeKey || a.sportName || '').toLowerCase();
+    if (/swim/.test(k)) return 'swim'; if (/cycl|bik|ride/.test(k)) return 'bike'; if (/run|jog/.test(k)) return 'run'; if (/strength/.test(k)) return 'strength'; return 'other';
+  };
+
+  function tok() { try { var t = JSON.parse(localStorage.getItem('whoop_tokens_v1')); return t && t.access && (!t.expires || Date.now() < t.expires) ? t : null; } catch (e) { return null; } }
+  function wget(path, n, t) { return fetch('/api/whoop-data?path=' + encodeURIComponent(path) + '&limit=' + n, { headers: { Authorization: 'Bearer ' + t.access } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  V.whoopConnected = function () { return !!tok(); };
+  V.whoopDays = function (n) {
+    var t = tok(); if (!t) return Promise.resolve(null);
+    return Promise.all([wget('/recovery', n, t), wget('/activity/sleep', n, t)]).then(function (res) {
+      var rec = (res[0] && res[0].records) || [], sl = (res[1] && res[1].records) || [], out = {};
+      sl.forEach(function (s) {
+        if (!s.score || s.nap) return;
+        var d = V.dayKey(new Date(s.end)), st = s.score.stage_summary || {};
+        var asleep = ((st.total_in_bed_time_milli || 0) - (st.total_awake_time_milli || 0)) / 3600000;
+        out[d] = out[d] || { date: d }; out[d].sleepH = Math.round(asleep * 10) / 10; out[d].sleepPerf = s.score.sleep_performance_percentage;
+      });
+      rec.forEach(function (r) {
+        if (!r.score) return; var d = V.dayKey(new Date(r.created_at));
+        out[d] = out[d] || { date: d }; out[d].rec = Math.round(r.score.recovery_score); out[d].hrv = Math.round(r.score.hrv_rmssd_milli); out[d].rhr = Math.round(r.score.resting_heart_rate);
+      });
+      return Object.keys(out).sort().reverse().map(function (k) { return out[k]; });
+    });
+  };
+  V.zone = function (p) { return p == null ? null : p >= 67 ? { c: '#7BE0A8', t: 'Listo para entrenar' } : p >= 34 ? { c: '#F2C94C', t: 'Entrena con cabeza' } : { c: '#FF6B6B', t: 'Día de recuperar' }; };
+
+  V.ring = function (pct, size, color, label) {
+    var r = size / 2 - 9, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, pct || 0));
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="9"/>' +
+      '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * v / 100) + ' ' + c + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/>' +
+      '<text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-family="Inter,sans-serif" font-weight="800" font-size="' + size * 0.32 + '">' + (label == null ? v : label) + '</text></svg>';
+  };
+
+  /* RPE sheet (stored locally only) */
+  V.openRpe = function (name, onSave) {
+    var bg = document.createElement('div'); bg.className = 'v-modal-bg';
+    var nums = ''; for (var n = 1; n <= 10; n++) nums += '<button data-v="' + n + '">' + n + '</button>';
+    bg.innerHTML = '<div class="v-modal"><h4>Después del entreno</h4><p>' + V.esc(name) + ' · ¿qué tan duro se sintió? 1 fácil · 10 al límite</p><div class="v-nums">' + nums + '</div><label class="v-chk"><input type="checkbox" id="vPain"> Dolor o malestar</label><textarea placeholder="Notas: piernas, sueño, molestias…"></textarea><div class="v-act"><button class="cx">Cancelar</button><button class="ok">Guardar</button></div></div>';
+    document.body.appendChild(bg); var v = 0;
+    bg.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t === bg || t.classList.contains('cx')) return bg.remove();
+      if (t.dataset && t.dataset.v) { v = +t.dataset.v; bg.querySelectorAll('.v-nums button').forEach(function (x) { x.classList.toggle('on', x === t); }); }
+      if (t.classList.contains('ok')) { onSave({ rpe: v || null, pain: bg.querySelector('#vPain').checked, note: bg.querySelector('textarea').value.trim() }); bg.remove(); }
+    });
+  };
+  V.icons = function () { if (window.lucide && lucide.createIcons) lucide.createIcons(); };
+  V.whenReady = function (fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); };
+})();

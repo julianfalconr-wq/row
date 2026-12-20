@@ -610,22 +610,31 @@ body {
 
   const bottombarHtml = `
 <nav class="bottombar" id="bottombar" role="navigation" aria-label="Main tabs">
-  <a href="main.html" class="bottombar-tab" data-page="main">
+  <a href="hoy.html" class="bottombar-tab" data-page="hoy">
     <i data-lucide="home" class="bottombar-tab-icon"></i><span>Hoy</span>
   </a>
-  <a href="health.html" class="bottombar-tab" data-page="health">
-    <i data-lucide="pill" class="bottombar-tab-icon"></i><span>Salud</span>
+  <a href="semana.html" class="bottombar-tab" data-page="semana">
+    <i data-lucide="calendar-days" class="bottombar-tab-icon"></i><span>Plan</span>
+  </a>
+  <a href="rendimiento.html" class="bottombar-tab" data-page="rendimiento">
+    <i data-lucide="bar-chart-3" class="bottombar-tab-icon"></i><span>Rendimiento</span>
   </a>
   <a href="nutricion.html" class="bottombar-tab" data-page="nutricion">
     <i data-lucide="utensils" class="bottombar-tab-icon"></i><span>Nutrición</span>
   </a>
+  <a href="recuperacion.html" class="bottombar-tab" data-page="recuperacion">
+    <i data-lucide="heart-pulse" class="bottombar-tab-icon"></i><span>Recuperación</span>
+  </a>
   <a href="gym.html" class="bottombar-tab" data-page="training">
     <i data-lucide="dumbbell" class="bottombar-tab-icon"></i><span>Entreno</span>
   </a>
-  <a href="habits.html" class="bottombar-tab" data-page="habits">
+  <a href="health.html" class="bottombar-tab desk-only" data-page="health">
+    <i data-lucide="pill" class="bottombar-tab-icon"></i><span>Salud</span>
+  </a>
+  <a href="habits.html" class="bottombar-tab desk-only" data-page="habits">
     <i data-lucide="list-checks" class="bottombar-tab-icon"></i><span>Hábitos</span>
   </a>
-  <a href="trends.html" class="bottombar-tab" data-page="trends">
+  <a href="trends.html" class="bottombar-tab desk-only" data-page="trends">
     <i data-lucide="trending-up" class="bottombar-tab-icon"></i><span>Tendencias</span>
   </a>
 </nav>`;
@@ -724,7 +733,10 @@ body {
     if (p.endsWith('habits.html')) return 'habits';
     if (p.endsWith('trends.html')) return 'trends';
     if (p.endsWith('nutricion.html')) return 'nutricion';
-    if (p.endsWith('main.html')) return 'main';
+    if (p.endsWith('main.html') || p.endsWith('hoy.html')) return p.endsWith('hoy.html') ? 'hoy' : 'main';
+    if (p.endsWith('semana.html')) return 'semana';
+    if (p.endsWith('rendimiento.html')) return 'rendimiento';
+    if (p.endsWith('recuperacion.html')) return 'recuperacion';
     return 'hub'; // index.html (the bento hub) — no bottombar tab represents it
   }
 

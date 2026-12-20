@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="lock.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
+<title>Hoy — Row</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="row-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="daylib.js"></script>
+<script src="sync.js" defer></script>
+<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
+<script src="topbar.js" defer></script>
+<script src="vo2-core.js"></script>
+<link rel="stylesheet" href="vo2-pages.css">
+</head>
+<body>
+<div class="v-page">
+  <div class="v-head"><div><div class="v-eyebrow" id="eyebrow">—</div><h1 class="v-title" id="title">Hoy</h1></div></div>
+  <div class="v-grid">
+    <section class="v-card v-race v-c7" id="race"></section>
+    <section class="v-card v-c5"><h3>Preparación</h3><div id="ready"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c7"><h3>Entrenamiento de hoy</h3><div id="ses"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c5"><h3>Notas del día</h3><div id="notes"></div></section>
+    <section class="v-card v-c7"><h3>Tu semana</h3><div id="week"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c5"><h3>Tareas del día</h3><div id="tasks"></div></section>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var todayKey = V.dayKey();
+  var art = '<svg class="art" viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1a2e"/><stop offset=".55" stop-color="#7a4a3a"/><stop offset="1" stop-color="#e9a64a"/></linearGradient><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b4a63"/><stop offset="1" stop-color="#0c1a26"/></linearGradient></defs><rect width="800" height="300" fill="url(#sk)"/><circle cx="560" cy="170" r="46" fill="#ffd98a" opacity=".95"/><circle cx="560" cy="170" r="90" fill="#ffd98a" opacity=".12"/><rect y="176" width="800" height="124" fill="url(#sea)"/><g stroke="#ffd98a" stroke-width="2" opacity=".5"><path d="M520 190h80M530 202h60M540 215h40"/></g><g fill="none" stroke="#9cc4dd" stroke-width="1.5" opacity=".35"><path d="M0 220q50-10 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0"/><path d="M0 250q50-10 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0"/><path d="M0 280q50-10 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0"/></g><path d="M0 176l90-44 70 30 100-58 90 70H0z" fill="#10121c" opacity=".9"/></svg>';
+
+  function paintStatic() {
+    $('eyebrow').textContent = V.DAYS_ES[V.todayIdx()] + ' · ' + new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' });
+    $('title').textContent = V.greeting() + ', Julián';
+    var d = new Date(V.RACE.date + 'T12:00:00Z').toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    $('race').innerHTML = art + '<div class="tag">Objetivo de temporada</div><div class="big">' + V.esc(V.RACE.name) + '</div><div class="meta"><span class="v-pill">' + d + '</span><span class="v-pill gold">Faltan ' + V.daysToRace() + ' días</span><span class="v-pill">' + V.esc(V.RACE.note) + '</span></div>';
+  }
+
+  var done = function () { try { return JSON.parse(localStorage.getItem('hoy:done:' + todayKey)) || {}; } catch (e) { return {}; } };
+  var latest = null;
+
+  function paintReady(days) {
+    var el = $('ready');
+    if (!days) { el.innerHTML = '<div class="v-empty">Conecta WHOOP en Salud para ver tu preparación.</div>'; return; }
+    latest = days.filter(function (d) { return d.rec != null; })[0];
+    if (!latest) { el.innerHTML = '<div class="v-empty">Aún no hay recuperación de hoy.</div>'; return; }
+    var z = V.zone(latest.rec);
+    var sl = days[0] && days[0].sleepH != null ? days[0] : (days.filter(function (d) { return d.sleepH != null; })[0] || {});
+    el.innerHTML = '<div class="v-ringrow">' + V.ring(latest.rec, 130, z.c) + '<div><b style="font:700 18px Inter">' + z.t + '</b><div class="v-muted">Recuperación WHOOP</div></div></div>' +
+      '<div class="v-stat"><div><b>' + (sl.sleepH != null ? sl.sleepH + ' h' : '—') + '</b><span>Sueño</span></div><div><b>' + (latest.hrv != null ? latest.hrv + ' ms' : '—') + '</b><span>HRV</span></div><div><b>' + (latest.rhr != null ? latest.rhr : '—') + '</b><span>FC reposo</span></div></div>';
+    paintNotes();
+  }
+
+  function paintNotes(items) {
+    var n = [];
+    if (latest) {
+      var r = latest.rec;
+      n.push(r >= 67 ? 'Recuperación alta: puedes hacer la sesión como está planeada.' : r >= 34 ? 'Recuperación media: mantén la intensidad bajo control y escucha tu cuerpo.' : 'Recuperación baja: baja la intensidad o cambia la sesión por algo suave.');
+    }
+    (items || []).forEach(function (it) { if (it.note) n.push(it.note); });
+    $('notes').innerHTML = n.length ? n.map(function (t) { return '<div class="v-note"><i data-lucide="info" style="width:18px;height:18px"></i><div>' + V.esc(t) + '</div></div>'; }).join('') : '<div class="v-empty">Sin notas por hoy.</div>';
+    V.icons();
+  }
+
+  function paintSessions(rh) {
+    var el = $('ses');
+    if (!rh) { el.innerHTML = '<div class="v-empty">Sin conexión al plan todavía (abre Row desde tu dominio principal).</div>'; return; }
+    var items = (rh[V.DAYS[V.todayIdx()]] || []).filter(function (x) { return x.discipline !== 'rest'; });
+    paintNotes(items);
+    if (!items.length) { el.innerHTML = '<div class="v-empty">Hoy es de descanso. Come bien y duerme temprano.</div>'; return; }
+    var d = done();
+    el.innerHTML = items.map(function (it, i) {
+      var m = V.DISC[it.discipline] || ['Sesión', 'activity', '#fff'];
+      var sub = [V.KIND[it.kind] || '', it.km ? it.km + ' km' : ''].filter(Boolean).join(' · ');
+      return '<div class="v-ses"><div class="v-ico" style="color:' + m[2] + '"><i data-lucide="' + m[1] + '" style="width:22px;height:22px"></i></div><div><b>' + m[0] + (sub ? ' · ' + sub : '') + '</b><span>' + V.esc(it.note || '') + '</span></div><button class="v-btn ' + (d[i] ? 'done' : '') + '" data-i="' + i + '" data-n="' + m[0] + '">' + (d[i] ? 'Hecho ✓' : 'Terminé') + '</button></div>';
+    }).join('');
+    V.icons();
+    el.onclick = function (e) {
+      var b = e.target.closest('button[data-i]'); if (!b || b.classList.contains('done')) return;
+      V.openRpe(b.dataset.n, function (r) {
+        try {
+          var dd = done(); dd[b.dataset.i] = true; localStorage.setItem('hoy:done:' + todayKey, JSON.stringify(dd));
+          var log = JSON.parse(localStorage.getItem('hoy:rpe:' + todayKey) || '[]'); log.push({ i: b.dataset.i, name: b.dataset.n, rpe: r.rpe, pain: r.pain, note: r.note, at: Date.now() });
+          localStorage.setItem('hoy:rpe:' + todayKey, JSON.stringify(log));
+        } catch (x) {}
+        paintSessions(rh);
+      });
+    };
+  }
+
+  function paintWeek(rh, acts) {
+    var el = $('week'); if (!rh) { el.innerHTML = '<div class="v-empty">Sin plan.</div>'; return; }
+    var planned = 0, planKm = 0;
+    V.DAYS.forEach(function (d) { (rh[d] || []).forEach(function (x) { if (x.discipline !== 'rest') { planned++; planKm += (x.discipline === 'run' || x.discipline === 'bike') ? (x.km || 0) : 0; } }); });
+    var mon = V.mondayOf(todayKey), sessions = 0, km = 0;
+    (acts || []).forEach(function (a) { var dk = (a.startLocal || '').slice(0, 10); if (dk >= mon) { sessions++; km += (a.distanceMeters || 0) / 1000; } });
+    var pct = planned ? Math.min(100, Math.round(sessions / planned * 100)) : 0;
+    el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font:800 30px Inter;letter-spacing:-.03em">' + sessions + ' <span style="font-size:16px;color:var(--text-secondary);font-weight:600">de ' + planned + ' sesiones</span></b><span class="v-muted">' + pct + '%</span></div><div class="v-bar"><i style="width:' + pct + '%"></i></div><div class="v-muted">' + Math.round(km) + ' km recorridos · ' + planKm + ' km planeados esta semana</div>';
+  }
+
+  function paintTasks() {
+    var el = $('tasks'), items = [];
+    try { items = JSON.parse(localStorage.getItem('stack:items')) || []; } catch (e) {}
+    var key = (window.DayLib && DayLib.effectiveDateKey) ? DayLib.effectiveDateKey(new Date()) : todayKey, taken = {};
+    try { taken = JSON.parse(localStorage.getItem('stack:taken:' + key)) || {}; } catch (e) {}
+    if (!items.length) { el.innerHTML = '<div class="v-empty">Agrega tus suplementos en Salud y aparecen aquí.</div>'; return; }
+    el.innerHTML = items.map(function (it) { var on = !!taken[it.id]; return '<div class="v-check ' + (on ? 'on' : '') + '" data-id="' + V.esc(it.id) + '"><div class="v-box">' + (on ? '✓' : '') + '</div><span>' + V.esc(it.name) + '</span></div>'; }).join('');
+    el.onclick = function (e) {
+      var c = e.target.closest('.v-check'); if (!c) return;
+      try { var t = JSON.parse(localStorage.getItem('stack:taken:' + key)) || {}; if (t[c.dataset.id]) delete t[c.dataset.id]; else t[c.dataset.id] = Date.now(); localStorage.setItem('stack:taken:' + key, JSON.stringify(t)); } catch (x) {}
+      paintTasks();
+    };
+  }
+
+  V.whenReady(function () {
+    paintStatic(); paintTasks();
+    V.whoopDays(5).then(paintReady).catch(function () { paintReady(null); });
+    V.rhythm().then(paintSessions);
+    Promise.all([V.rhythm(), V.garmin(V.mondayOf(todayKey), todayKey)]).then(function (r) { paintWeek(r[0], r[1]); });
+  });
+})();
+</script>
+</body>
+</html>
