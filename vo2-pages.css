@@ -81,3 +81,7 @@ table.v-t th:last-child,table.v-t td:last-child{padding-right:0}
 .v-card:has(>#now){display:flex;flex-direction:column}
 .v-card>#now{flex:1;display:flex;align-items:center}
 .v-card>#now>.v-ringrow{width:100%}
+/* Recuperación: aprovechar espacio (barra en la tabla, stats en tarjeta Hoy) */
+.v-t .rb{display:inline-block;vertical-align:middle;margin-left:12px;width:clamp(60px,12vw,150px);height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.v-t .rb>i{display:block;height:100%;border-radius:99px}
+.v-ringrow .v-stat{margin-top:18px;gap:22px}
