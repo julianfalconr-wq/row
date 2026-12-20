@@ -69,7 +69,7 @@
         why = whyLine(it, ctx, reps + ' repeticiones de 1 min fuerte con 1 min suave');
         rows = [
           { t: '0–12', name: 'Calentamiento', detail: 'Trote suave 5:50–6:15 /km y 3 rectas de 20 s subiendo el ritmo.', hr: '< 150' },
-          { t: '12–' + (12 + reps * 2), name: reps + ' × (1 min fuerte + 1 min suave)', detail: 'Fuerte a 3:50–4:05 /km, suave trotando muy lento. Todas parejas, la última igual que la primera.', hr: '165–180 fuerte' },
+          { t: '12–' + (12 + reps * 2), name: reps + ' × (1 min fuerte + 1 min suave)', detail: 'Fuerte a 4:00–4:15 /km, suave trotando muy lento. Todas parejas, la última igual que la primera.', hr: '165–180 fuerte' },
           { t: 'final', name: 'Enfriamiento', detail: '10 min trote muy suave y caminar 3 min.', hr: '< 135' }
         ];
         mins = 12 + reps * 2 + 10;
@@ -78,7 +78,7 @@
         why = whyLine(it, ctx, blocks + ' bloque' + (blocks > 1 ? 's' : '') + ' a ritmo de umbral');
         rows = [
           { t: '0–12', name: 'Calentamiento', detail: 'Trote suave 5:50–6:15 /km y 3 rectas de 20 s.', hr: '< 150' },
-          { t: '12–' + (12 + blocks * 10 + (blocks - 1) * 3), name: blocks + ' × 10 min a ritmo sostenido' + (blocks > 1 ? ' (3 min suave entre bloques)' : ''), detail: 'A 4:30–4:45 /km, firme pero controlado: puedes decir frases cortas.', hr: '165–175' },
+          { t: '12–' + (12 + blocks * 10 + (blocks - 1) * 3), name: blocks + ' × 10 min a ritmo sostenido' + (blocks > 1 ? ' (3 min suave entre bloques)' : ''), detail: 'A 4:40–4:55 /km, firme pero controlado: puedes decir frases cortas.', hr: '165–175' },
           { t: 'final', name: 'Enfriamiento', detail: '10 min trote muy suave.', hr: '< 135' }
         ];
         mins = 12 + blocks * 10 + 10;
