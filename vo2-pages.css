@@ -71,3 +71,8 @@ table.v-t td{padding:12px 10px;border-top:1px solid var(--border-soft)}table.v-t
 .v-act .ok{background:linear-gradient(180deg,#FBF3D0,#F2C94C);color:#14110a;border:0}
 
 .v-day.on .v-dots i{box-shadow:0 0 0 2px rgba(20,17,10,.55)}
+
+/* alignment: table text lines up with the card title/content edges */
+table.v-t th:first-child,table.v-t td:first-child{padding-left:0}
+table.v-t th:last-child,table.v-t td:last-child{padding-right:0}
+.v-ringrow>svg{margin-left:-5px}
