@@ -252,7 +252,7 @@ async function runRealPageCheck() {
   // 'long' classifies as EASY (see classifyFuelingIntensity's own
   // kind list), so 120min lands in the 90-150min/easy tier: 45g/h x
   // 2h = 90g = 3 gels of 30g.
-  if (!/90 g/.test(fuelingText) || !/3 gel/.test(fuelingText)) {
+  if (!/90 g/.test(fuelingText) || !/bebida casera/.test(fuelingText)) {
     fail('120min long run (easy intensity) must show 90g total / 3 gels, got: ' + JSON.stringify(fuelingText));
   } else {
     ok('120min long run shows the correct total (90g, 3 gels)');

@@ -10094,16 +10094,12 @@ img, video, canvas, svg { max-width: 100%; }
           '<div class="tt-fueling-body">Solo agua, un trago cada 15–20 min. Come normal antes y después.<div class="tt-fueling-footer">' + escapeHtml(f.footer) + '</div></div></details>'
         );
       }
-      const isBike = f.discipline === 'bike';
-      const gels = isBike ? Math.max(0, Math.round((f.totalCarbsG - 30) / settings.gelSizeG)) : f.gels;
-      const duringTxt = isBike
-        ? ('Meta: ' + f.carbsPerHourG + ' g de carbos por hora (~' + f.totalCarbsG + ' g en total).<br>Ánfora de 750 ml con 30 g de azúcar y ~1.5 g de sal, a tragos cada 10–15 min' + (gels ? '<br>Más ' + gels + ' gel' + (gels === 1 ? '' : 'es') + ' de ' + settings.gelSizeG + ' g. ' + escapeHtml(f.timingNote) : '.') + '<br>Agua sola aparte.')
-        : ('Meta: ' + f.carbsPerHourG + ' g de carbos por hora = ' + f.totalCarbsG + ' g en total = ' + f.gels + ' gel' + (f.gels === 1 ? '' : 'es') + '.<br>' + escapeHtml(f.timingNote) + '<br>Líquido ~' + f.fluidMlPerHour + ' ml por hora.' + (f.sodium ? ' Sodio ~' + f.sodium.minMg + '–' + f.sodium.maxMg + ' mg por hora.' : ''));
-      const recipeHtml = (!isBike && f.recipe)
-        ? ('<h5>Gel casero (' + f.recipe.gels + ')</h5>' +
-           'Maltodextrina ' + f.recipe.maltodextrinG + ' g + fructosa ' + f.recipe.fructoseG + ' g + agua ' + f.recipe.waterG + ' g' +
-           (f.recipe.pectinTsp > 0 ? ' + pectina ' + f.recipe.pectinTsp + ' cdta (opcional)' : '') + ': ' + f.recipe.totalCarbsG + ' g de carbos en total.')
-        : '';
+      const nAn = Math.max(1, Math.ceil(f.totalCarbsG / 45)), sugAn = Math.round(f.totalCarbsG / nAn);
+      const duringTxt = 'Meta: ' + f.carbsPerHourG + ' g de carbos por hora (~' + f.totalCarbsG + ' g en total), todo en bebida casera.<br>' +
+        (nAn === 1 ? 'Una ánfora' : nAn + ' ánforas') + ' de 750 ml con ' + sugAn + ' g de azúcar y ~1.5 g de sal, a tragos cada 10–15 min.<br>' +
+        (f.discipline === 'bike' ? 'Agua sola aparte.' : 'Llévala en botella o cinturón.') +
+        (f.sodium ? ' Sodio ~' + f.sodium.minMg + '–' + f.sodium.maxMg + ' mg por hora.' : '');
+      const recipeHtml = '';
       return (
         '<details class="tt-fueling-block" open><summary>Fueling · ' + escapeHtml(discLabel) + ' (' + f.minutes + ' min, ' + IL[f.intensity] + ')</summary>' +
         '<div class="tt-fueling-body">' +
