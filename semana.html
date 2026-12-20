@@ -75,11 +75,14 @@
     V.icons();
   }
 
+  var SHORT = { monday: 'Bici de calidad', tuesday: 'Trote corto 25 min, pádel de 4 a 5 y yoga', wednesday: 'Clase con coach 6 pm, único día de alberca', thursday: 'Z2 larga, brick cuando toque, pádel de 4 a 5', friday: 'Día tranquilo, trote fácil 30 min o reponer una sesión perdida', saturday: 'Largo fácil primero, de 10:30 a 14:00', sunday: 'Suave Z1 a Z2, de 10:30 a 14:00' };
+  function shortRule(n) { return SHORT[n.k] || String(n.t || '').replace(/\s*\([^)]*\)/g, '').replace(/;\s*/g, ', '); }
+
   function paintSide() {
     var ses = 0, run = 0, bike = 0, swim = 0, str = 0, notes = [];
-    ORDER.forEach(function (d) { (rh[d] || []).forEach(function (x) { if (x.discipline === 'rest') return; ses++; if (x.discipline === 'run') run += x.km || 0; if (x.discipline === 'bike') bike += x.km || 0; if (x.discipline === 'swim') swim++; if (x.discipline === 'strength') str++; if (x.note && notes.indexOf(x.note) < 0 && x.discipline !== 'strength') notes.push({ d: FULL[d], t: x.note }); }); });
+    ORDER.forEach(function (d) { (rh[d] || []).forEach(function (x) { if (x.discipline === 'rest') return; ses++; if (x.discipline === 'run') run += x.km || 0; if (x.discipline === 'bike') bike += x.km || 0; if (x.discipline === 'swim') swim++; if (x.discipline === 'strength') str++; if (x.note && notes.indexOf(x.note) < 0 && x.discipline !== 'strength') notes.push({ k: d, d: FULL[d], t: x.note }); }); });
     $('focus').innerHTML = '<div class="v-stat" style="margin-top:0"><div><b>' + ses + '</b><span>Sesiones</span></div><div><b>' + run + ' km</b><span>Correr</span></div><div><b>' + bike + ' km</b><span>Bici</span></div><div><b>' + swim + '</b><span>Nado</span></div><div><b>' + str + '</b><span>Fuerza</span></div></div>';
-    $('rules').innerHTML = notes.map(function (n) { return '<div class="v-note"><i data-lucide="check" style="width:18px;height:18px"></i><div><b style="color:#fff">' + n.d + '</b><br>' + V.esc(n.t) + '</div></div>'; }).join('') || '<div class="v-empty">Sin notas.</div>';
+    $('rules').innerHTML = notes.map(function (n) { return '<div class="v-note"><i data-lucide="check" style="width:18px;height:18px"></i><div><b style="color:#fff">' + n.d + '</b><br>' + V.esc(shortRule(n)) + '</div></div>'; }).join('') || '<div class="v-empty">Sin notas.</div>';
     V.icons();
   }
 
