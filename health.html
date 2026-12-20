@@ -408,6 +408,8 @@ main {
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--text-tertiary); margin: 18px 0 10px;
 }
+.foodscan-history-toggle { display:flex; align-items:center; gap:8px; width:100%; background:none; border:0; cursor:pointer; font-family:inherit; text-align:left; }
+.foodscan-history-toggle .fh-arrow { font-size:11px; }
 .foodscan-empty { text-align: center; font-size: 12px; font-style: italic; color: var(--text-tertiary); padding: 10px 0; }
 
 .stack-card {
@@ -1164,8 +1166,8 @@ main {
       <div id="foodscanLatest"></div>
 
       <div id="foodscanHistoryWrap">
-        <div class="foodscan-history-title">History</div>
-        <div id="foodscanHistory"></div>
+        <button type="button" class="foodscan-history-title foodscan-history-toggle" id="foodscanHistoryToggle" aria-expanded="false">Historial <span class="fh-arrow">▸</span></button>
+        <div id="foodscanHistory" hidden></div>
       </div>
     </div>
   </section>
@@ -2166,6 +2168,16 @@ document.addEventListener('DOMContentLoaded', function () {
   const statusEl     = document.getElementById('foodscanStatus');
   const latestEl     = document.getElementById('foodscanLatest');
   const historyEl    = document.getElementById('foodscanHistory');
+  (function () {
+    const tg = document.getElementById('foodscanHistoryToggle');
+    if (!tg) return;
+    tg.addEventListener('click', function () {
+      const open = historyEl.hidden;
+      historyEl.hidden = !open;
+      tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+      tg.querySelector('.fh-arrow').textContent = open ? '▾' : '▸';
+    });
+  })();
 
   let pendingDataUrl = null;
 

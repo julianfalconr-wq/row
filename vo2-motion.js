@@ -79,19 +79,45 @@
     setTimeout(function () { s.classList.add('out'); setTimeout(function () { s.remove(); }, 380); }, 650);
   }
 
+
+  /* ---- sliding gold pill for segmented controls (7D/30D/90D, Fuerza/Actividades, etc.) ---- */
+  var SEG = '.cal-tabs,.po-seg-control,.training-tabs,.v-tabs,.tabs[role="tablist"]';
+  var ACT = '.active,.on,[aria-selected="true"]';
+  function segSync(c) {
+    var a = c.querySelector(ACT); if (!a || !c.offsetWidth) return;
+    var cs = getComputedStyle(c); if (cs.position === 'static') c.style.position = 'relative';
+    var sl = c.querySelector(':scope > .v-slider');
+    var fresh = !sl;
+    if (fresh) { sl = document.createElement('i'); sl.className = 'v-slider'; c.insertBefore(sl, c.firstChild); c.classList.add('v-sliding'); }
+    var cr = c.getBoundingClientRect(), ar = a.getBoundingClientRect();
+    var x = ar.left - cr.left - c.clientLeft, y = ar.top - cr.top - c.clientTop, w = ar.width, h = ar.height;
+    if (fresh) {
+      var L = c.__vsLast;
+      sl.style.transition = 'none';
+      if (L && !reduce) { sl.style.width = L.w + 'px'; sl.style.height = L.h + 'px'; sl.style.transform = 'translate(' + L.x + 'px,' + L.y + 'px)'; void sl.offsetWidth; }
+      else { sl.style.width = w + 'px'; sl.style.height = h + 'px'; sl.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+      sl.style.transition = '';
+    }
+    sl.style.width = w + 'px'; sl.style.height = h + 'px'; sl.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    c.__vsLast = { x: x, y: y, w: w, h: h };
+  }
+  var segQ = false;
+  function segAll() { if (segQ) return; segQ = true; requestAnimationFrame(function () { segQ = false; document.querySelectorAll(SEG).forEach(segSync); }); }
+
   window.vo2Reveal = reveal; window.vo2Pulse = function (el) { if (!el) return; el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); };
 
   function init() {
     document.body.classList.add('vo2-in');
-    scan(document.body); revealAll();
+    scan(document.body); revealAll(); segAll(); window.addEventListener('resize', segAll); window.addEventListener('load', segAll);
     new MutationObserver(function (ms) {
       if (revealing) return;
+      segAll();
       ms.forEach(function (m) {
         m.addedNodes.forEach(scan);
         var t = m.target && m.target.closest && m.target.closest('.v-title');
         if (t && t.__rv !== t.textContent) reveal(t);
       });
-    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
     if (fine && !reduce) { document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', function () { resetMag(magEl); if (window.__tiltEl) leaveCard(window.__tiltEl); }, true); }
     if (!(window.CSS && CSS.supports && CSS.supports('selector(::view-transition)'))) document.addEventListener('click', onClick);
     window.addEventListener('pageshow', function (e) { if (e.persisted) document.body.classList.remove('vo2-leave'); });
