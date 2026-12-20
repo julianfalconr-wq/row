@@ -4747,6 +4747,25 @@ img, video, canvas, svg { max-width: 100%; }
   wtRender();
   photosRender();
 
+  // Full Body mode follows the Plan: the day pill / rotation is rebuilt from
+  // the weekly rhythm's strength days (Mon..Sun, Full Body or Rest), so Entreno
+  // never disagrees with the Plan. Only runs in Full Body mode and only changes
+  // state when the rotation differs.
+  (async function alignRotationToRhythm() {
+    try {
+      if (currentStrengthMode() !== 'fullbody') return;
+      const rot = weeklyRotationFromRhythm(await fetchWeeklyRhythm());
+      if (!rot) return;
+      const a = state.splitAnchor || {};
+      const same = Array.isArray(state.splitRotation) && state.splitRotation.join('|') === rot.join('|')
+        && a.index === 0 && a.date && mondayKeyOf(a.date) === a.date;
+      if (same) return;
+      state.splitRotation = rot;
+      state.splitAnchor = { date: mondayKeyOf(DayLib.effectiveDateKey()), index: 0 };
+      saveState(); renderAll();
+    } catch (e) {}
+  })();
+
   // ============================================================
   // CLOUD SYNC via Supabase  (OPTIONAL — leave blank for local-only)
   // ------------------------------------------------------------
