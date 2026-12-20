@@ -70,9 +70,10 @@ function buildSystemPrompt() {
     'of food. Identify what is on the plate and estimate the TOTAL nutritional content ' +
     'of the entire visible plate/serving (not per 100g) as best you can from visual ' +
     'inspection alone: portion size, visible ingredients, likely preparation method.\n\n' +
+    'Write the "description" field in Spanish (Mexico).\n\n' +
     'Reply with ONLY valid JSON, no markdown code fences, no commentary before or after, ' +
     'in exactly this shape:\n' +
-    JSON.stringify({ description: 'one or two sentence description of what you identified', nutrients: shape }, null, 2) +
+    JSON.stringify({ description: 'una o dos oraciones EN ESPAÑOL describiendo lo que identificaste', nutrients: shape }, null, 2) +
     '\n\nEvery nutrient key listed above MUST be present in "nutrients". If you cannot ' +
     'reasonably estimate a value for a nutrient from the photo, use null for it instead ' +
     'of guessing a number you have no visual basis for — this is especially likely for ' +
@@ -126,6 +127,32 @@ export default async function handler(req, res) {
   let body = req.body;
   if (typeof body === 'string') {
     try { body = JSON.parse(body); } catch (e) { body = {}; }
+  }
+  // Traducción de descripciones viejas (en inglés) al español: texto corto, sin imagen.
+  if (body && Array.isArray(body.translate)) {
+    const texts = body.translate.slice(0, 30).map((t) => String(t == null ? '' : t).slice(0, 600));
+    if (!texts.length) return res.status(200).json({ ok: true, translations: [] });
+    try {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-5',
+          max_tokens: 2000,
+          system: 'Traduce al español de México cada texto de la lista, conservando el sentido. Responde SOLO con un arreglo JSON de strings, del mismo largo y orden.',
+          messages: [{ role: 'user', content: JSON.stringify(texts) }],
+        }),
+      });
+      if (!r.ok) return res.status(502).json({ ok: false, error: 'Anthropic API error (' + r.status + ')' });
+      const d = await r.json();
+      const txt = (d.content || []).map((c) => c.text || '').join('');
+      const m = txt.match(/\[[\s\S]*\]/);
+      const arr = m ? JSON.parse(m[0]) : null;
+      if (!Array.isArray(arr) || arr.length !== texts.length) return res.status(502).json({ ok: false, error: 'bad translation' });
+      return res.status(200).json({ ok: true, translations: arr.map((x) => String(x)) });
+    } catch (e) {
+      return res.status(500).json({ ok: false, error: 'Unexpected error: ' + (e && e.message) });
+    }
   }
   const image = body && body.image;
   if (!image || typeof image !== 'string') {
