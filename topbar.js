@@ -745,7 +745,8 @@ body {
     const style = document.createElement('style');
     style.id = 'topbar-style';
     style.textContent = css;
-    document.head.appendChild(style);
+    const _tl0 = document.getElementById('vo2-theme-link');
+    if (_tl0) document.head.insertBefore(style, _tl0); else document.head.appendChild(style);
   }
 
   // Skipped inside iframes (the embedded water tracker) — that page never
