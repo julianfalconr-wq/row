@@ -76,3 +76,8 @@ table.v-t td{padding:12px 10px;border-top:1px solid var(--border-soft)}table.v-t
 table.v-t th:first-child,table.v-t td:first-child{padding-left:0}
 table.v-t th:last-child,table.v-t td:last-child{padding-right:0}
 .v-ringrow>svg{margin-left:-5px}
+
+/* Recuperación: tarjeta "Hoy" estirada por la fila — centrar el contenido en el espacio */
+.v-card:has(>#now){display:flex;flex-direction:column}
+.v-card>#now{flex:1;display:flex;align-items:center}
+.v-card>#now>.v-ringrow{width:100%}
