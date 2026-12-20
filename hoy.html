@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="lock.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
+<title>Hoy — Row</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="row-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="daylib.js"></script>
+<script src="sync.js" defer></script>
+<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
+<script src="topbar.js" defer></script>
+<script src="vo2-core.js"></script>
+<link rel="stylesheet" href="vo2-pages.css">
+<link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
+<link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
+</head>
+<body>
+<div class="v-page">
+  <div class="v-head"><div><div class="v-eyebrow" id="eyebrow">—</div><h1 class="v-title" id="title">Hoy</h1></div></div>
+  <div class="v-grid">
+    <section class="v-card v-race v-c7" id="race"></section>
+    <section class="v-card v-c5"><h3>Preparación</h3><div id="ready"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c7"><h3>Entrenamiento de hoy</h3><div id="ses"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c5"><h3>Notas del día</h3><div id="notes"></div></section>
+    <section class="v-card v-c7"><h3>Tu semana</h3><div id="week"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c5"><h3>Tareas del día</h3><div id="tasks"></div></section>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var todayKey = V.dayKey();
+  var art = '<svg class="art" viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0f24"/><stop offset=".38" stop-color="#4a2f4f"/><stop offset=".62" stop-color="#c0644a"/><stop offset=".82" stop-color="#f0a550"/><stop offset="1" stop-color="#ffd48a"/></linearGradient><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4f6b"/><stop offset=".5" stop-color="#1a2b40"/><stop offset="1" stop-color="#08111c"/></linearGradient><radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3c9"/><stop offset=".35" stop-color="#ffd98a"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient><linearGradient id="mt1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2c3e"/><stop offset="1" stop-color="#1a1424"/></linearGradient><linearGradient id="mt2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1626"/><stop offset="1" stop-color="#0a0810"/></linearGradient></defs><rect width="800" height="300" fill="url(#sk)"/><g fill="#fff" opacity=".7"><circle cx="90" cy="30" r="1.2"/><circle cx="210" cy="58" r="1"/><circle cx="330" cy="22" r="1.4"/><circle cx="450" cy="46" r="1"/><circle cx="700" cy="34" r="1.2"/><circle cx="760" cy="78" r="1"/></g><circle cx="560" cy="176" r="150" fill="url(#sun)" opacity=".55"/><circle cx="560" cy="176" r="40" fill="#fff0bd"/><path d="M0 178L70 140 130 164 220 112 300 158 380 126 450 168 520 150 620 176 800 150V190H0Z" fill="url(#mt1)"/><rect y="180" width="800" height="120" fill="url(#sea)"/><g stroke="#ffe3a0" stroke-linecap="round" opacity=".7"><path d="M505 192h110" stroke-width="3"/><path d="M520 205h80" stroke-width="2.5"/><path d="M535 219h50" stroke-width="2"/><path d="M545 235h30" stroke-width="1.6"/></g><g fill="none" stroke="#a9cbe3" stroke-width="1.3" opacity=".28"><path d="M0 214q40-8 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0"/><path d="M0 248q40-8 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0"/><path d="M0 280q40-8 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0"/></g><path d="M0 196L40 182 90 194 150 178 210 196 260 190Q330 200 365 238Q390 272 345 300H0Z" fill="url(#mt2)" opacity=".92"/><g fill="#090810"><path d="M690 300c6-60 4-110-6-150l5-2c9 40 13 90 8 152z"/><path d="M687 150c-30-4-52 8-68 26 24-12 46-14 68-8zM687 150c26-14 50-8 66 10-22-8-42-8-66-2zM688 151c-18-24-40-30-64-22 20 4 40 12 64 24zM689 151c14-26 38-34 60-26-20 6-40 14-60 28z"/></g></svg>';
+
+  function paintStatic() {
+    $('eyebrow').textContent = V.DAYS_ES[V.todayIdx()] + ' · ' + new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' });
+    $('title').textContent = V.greeting() + ', Julián';
+    var d = new Date(V.RACE.date + 'T12:00:00Z').toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    $('race').innerHTML = art + '<div class="tag">Objetivo de temporada</div><div class="big">' + V.esc(V.RACE.name) + '</div><div class="meta"><span class="v-pill">' + d + '</span><span class="v-pill gold">Faltan <span data-count="' + V.daysToRace() + '">' + V.daysToRace() + '</span> días</span><span class="v-pill">' + V.esc(V.RACE.note) + '</span></div>';
+  }
+
+  var done = function () { try { return JSON.parse(localStorage.getItem('hoy:done:' + todayKey)) || {}; } catch (e) { return {}; } };
+  var latest = null;
+
+  function paintReady(days) {
+    var el = $('ready');
+    if (!days) { el.innerHTML = '<div class="v-empty">Conecta WHOOP en Salud para ver tu preparación.</div>'; return; }
+    latest = days.filter(function (d) { return d.rec != null; })[0];
+    if (!latest) { el.innerHTML = '<div class="v-empty">Aún no hay recuperación de hoy.</div>'; return; }
+    var z = V.zone(latest.rec);
+    var sl = days[0] && days[0].sleepH != null ? days[0] : (days.filter(function (d) { return d.sleepH != null; })[0] || {});
+    el.innerHTML = '<div class="v-ringrow">' + V.ring(latest.rec, 130, z.c) + '<div><b style="font:700 18px Inter">' + z.t + '</b><div class="v-muted">Recuperación WHOOP</div></div></div>' +
+      '<div class="v-stat"><div><b>' + (sl.sleepH != null ? '<span data-count="' + sl.sleepH + '" data-dec="1">' + sl.sleepH + '</span> h' : '—') + '</b><span>Sueño</span></div><div><b>' + (latest.hrv != null ? '<span data-count="' + latest.hrv + '">' + latest.hrv + '</span> ms' : '—') + '</b><span>HRV</span></div><div><b>' + (latest.rhr != null ? latest.rhr : '—') + '</b><span>FC reposo</span></div></div>';
+    paintNotes();
+  }
+
+  function paintNotes(items) {
+    var n = [];
+    if (latest) {
+      var r = latest.rec;
+      n.push(r >= 67 ? 'Recuperación alta: puedes hacer la sesión como está planeada.' : r >= 34 ? 'Recuperación media: mantén la intensidad bajo control y escucha tu cuerpo.' : 'Recuperación baja: baja la intensidad o cambia la sesión por algo suave.');
+    }
+    (items || []).forEach(function (it) { if (it.note) n.push(it.note); });
+    $('notes').innerHTML = n.length ? n.map(function (t) { return '<div class="v-note"><i data-lucide="info" style="width:18px;height:18px"></i><div>' + V.esc(t) + '</div></div>'; }).join('') : '<div class="v-empty">Sin notas por hoy.</div>';
+    V.icons();
+  }
+
+  function paintSessions(rh) {
+    var el = $('ses');
+    if (!rh) { el.innerHTML = '<div class="v-empty">Sin conexión al plan todavía (abre Row desde tu dominio principal).</div>'; return; }
+    var items = (rh[V.DAYS[V.todayIdx()]] || []).filter(function (x) { return x.discipline !== 'rest'; });
+    paintNotes(items);
+    if (!items.length) { el.innerHTML = '<div class="v-empty">Hoy es de descanso. Come bien y duerme temprano.</div>'; return; }
+    var d = done();
+    el.innerHTML = items.map(function (it, i) {
+      var m = V.DISC[it.discipline] || ['Sesión', 'activity', '#fff'];
+      var sub = [V.KIND[it.kind] || '', it.km ? it.km + ' km' : ''].filter(Boolean).join(' · ');
+      return '<div class="v-ses"><div class="v-ico" style="color:' + m[2] + '"><i data-lucide="' + m[1] + '" style="width:22px;height:22px"></i></div><div><b>' + m[0] + (sub ? ' · ' + sub : '') + '</b><span>' + V.esc(it.note || '') + '</span></div><button class="v-btn ' + (d[i] ? 'done' : '') + '" data-i="' + i + '" data-n="' + m[0] + '">' + (d[i] ? 'Hecho ✓' : 'Terminé') + '</button></div>';
+    }).join('');
+    V.icons();
+    el.onclick = function (e) {
+      var b = e.target.closest('button[data-i]'); if (!b || b.classList.contains('done')) return;
+      V.openRpe(b.dataset.n, function (r) {
+        try {
+          var dd = done(); dd[b.dataset.i] = true; localStorage.setItem('hoy:done:' + todayKey, JSON.stringify(dd));
+          var log = JSON.parse(localStorage.getItem('hoy:rpe:' + todayKey) || '[]'); log.push({ i: b.dataset.i, name: b.dataset.n, rpe: r.rpe, pain: r.pain, note: r.note, at: Date.now() });
+          localStorage.setItem('hoy:rpe:' + todayKey, JSON.stringify(log));
+        } catch (x) {}
+        paintSessions(rh);
+        var nb = $('ses').querySelector('button[data-i="' + b.dataset.i + '"]'); if (window.vo2Pulse) vo2Pulse(nb);
+      });
+    };
+  }
+
+  function paintWeek(rh, acts) {
+    var el = $('week'); if (!rh) { el.innerHTML = '<div class="v-empty">Sin plan.</div>'; return; }
+    var planned = 0, planKm = 0;
+    V.DAYS.forEach(function (d) { (rh[d] || []).forEach(function (x) { if (x.discipline !== 'rest') { planned++; planKm += (x.discipline === 'run' || x.discipline === 'bike') ? (x.km || 0) : 0; } }); });
+    var mon = V.mondayOf(todayKey), sessions = 0, km = 0;
+    (acts || []).forEach(function (a) { var dk = (a.startLocal || '').slice(0, 10); if (dk >= mon) { sessions++; km += (a.distanceMeters || 0) / 1000; } });
+    var pct = planned ? Math.min(100, Math.round(sessions / planned * 100)) : 0;
+    el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font:800 30px Inter;letter-spacing:-.03em">' + sessions + ' <span style="font-size:16px;color:var(--text-secondary);font-weight:600">de ' + planned + ' sesiones</span></b><span class="v-muted">' + pct + '%</span></div><div class="v-bar"><i style="width:' + pct + '%"></i></div><div class="v-muted">' + Math.round(km) + ' km recorridos · ' + planKm + ' km planeados esta semana</div>';
+  }
+
+  function paintTasks() {
+    var el = $('tasks'), items = [];
+    try { items = JSON.parse(localStorage.getItem('stack:items')) || []; } catch (e) {}
+    var key = (window.DayLib && DayLib.effectiveDateKey) ? DayLib.effectiveDateKey(new Date()) : todayKey, taken = {};
+    try { taken = JSON.parse(localStorage.getItem('stack:taken:' + key)) || {}; } catch (e) {}
+    if (!items.length) { el.innerHTML = '<div class="v-empty">Agrega tus suplementos en Salud y aparecen aquí.</div>'; return; }
+    el.innerHTML = items.map(function (it) { var on = !!taken[it.id]; return '<div class="v-check ' + (on ? 'on' : '') + '" data-id="' + V.esc(it.id) + '"><div class="v-box">' + (on ? '✓' : '') + '</div><span>' + V.esc(it.name) + '</span></div>'; }).join('');
+    el.onclick = function (e) {
+      var c = e.target.closest('.v-check'); if (!c) return;
+      try { var t = JSON.parse(localStorage.getItem('stack:taken:' + key)) || {}; if (t[c.dataset.id]) delete t[c.dataset.id]; else t[c.dataset.id] = Date.now(); localStorage.setItem('stack:taken:' + key, JSON.stringify(t)); } catch (x) {}
+      paintTasks();
+      var nc = $('tasks').querySelector('[data-id="' + c.dataset.id + '"]'); if (nc && nc.classList.contains('on') && window.vo2Pulse) vo2Pulse(nc);
+    };
+  }
+
+  V.whenReady(function () {
+    paintStatic(); paintTasks();
+    V.whoopDays(5).then(paintReady).catch(function () { paintReady(null); });
+    V.rhythm().then(paintSessions);
+    Promise.all([V.rhythm(), V.garmin(V.mondayOf(todayKey), todayKey)]).then(function (r) { paintWeek(r[0], r[1]); });
+  });
+})();
+</script>
+</body>
+</html>

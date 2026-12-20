@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="lock.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
+<title>Nutrición — Row</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="row-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="daylib.js"></script>
+<script src="sync.js" defer></script>
+<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
+<script src="cronometer-lib.js" defer></script>
+<script src="topbar.js" defer></script>
+<style>
+:root { --surface-1: var(--bg-canvas); }
+html, body { margin: 0; background: var(--bg-canvas); color: var(--text-primary); font-family: var(--font); }
+.page { max-width: 1100px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 20px 40px; }
+h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; margin: 8px 0 4px; }
+.sub { color: var(--text-secondary); font-size: 15px; margin-bottom: 20px; }
+.tabs { display: inline-flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgba(0,0,0,.35); border: 1px solid var(--border-hairline); margin-bottom: 20px; }
+.tab { border: 0; background: transparent; color: var(--text-secondary); font: 600 14px var(--font); padding: 9px 18px; border-radius: 999px; cursor: pointer; }
+.tab.on { background: linear-gradient(180deg,#FBF3D0,#F2C94C); color: #14110a; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.glass { background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.035)); border: 1px solid rgba(255,255,255,.09); border-radius: 24px; padding: 22px; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255,255,255,.06); }
+.glass h2 { margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-secondary); }
+.macro { margin-bottom: 14px; }
+.macro .t { display: flex; justify-content: space-between; font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+.macro .t span { color: var(--text-secondary); font-weight: 600; }
+.trk { height: 10px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+.fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#F2C94C,#FBE9A0); }
+.meal { padding: 14px 0; border-top: 1px solid var(--border-soft); }
+.meal:first-of-type { border-top: 0; padding-top: 0; }
+.meal .h { display: flex; justify-content: space-between; align-items: baseline; }
+.meal .n { font-weight: 800; font-size: 17px; }
+.meal .time { font: 600 13px var(--font-mono); color: var(--accent-cyan); }
+.meal p { margin: 6px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.45; }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border-soft); font-size: 15px; font-weight: 600; }
+.row:first-of-type { border-top: 0; }
+.row input[type=checkbox] { width: 20px; height: 20px; accent-color: #F2C94C; }
+.row.done span { text-decoration: line-through; color: var(--text-tertiary); }
+.row button { margin-left: auto; background: none; border: 0; color: var(--text-tertiary); font-size: 18px; cursor: pointer; }
+.add { display: flex; gap: 8px; margin-top: 14px; }
+.add input { flex: 1; background: var(--surface-inset); border: 1px solid var(--border-hairline); color: var(--text-primary); border-radius: 999px; padding: 11px 16px; font: 500 14px var(--font); }
+.add button { border: 0; border-radius: 999px; padding: 0 20px; font: 700 14px var(--font); background: linear-gradient(180deg,#FBF3D0,#F2C94C); color: #14110a; cursor: pointer; }
+.empty { color: var(--text-tertiary); font-size: 14px; line-height: 1.5; }
+.note { margin-top: 14px; font-size: 13px; color: var(--text-secondary); background: rgba(242,201,76,.10); border-radius: 14px; padding: 11px 14px; line-height: 1.4; }
+.hide { display: none; }
+</style>
+<link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
+<link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
+</head>
+<body>
+<div class="page">
+  <h1>Nutrición</h1>
+  <div class="sub" id="dateLabel">—</div>
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-t="plan">Plan del día</button>
+    <button class="tab" data-t="shop">Lista de compras</button>
+    <button class="tab" data-t="supp">Suplementos</button>
+  </div>
+
+  <section id="plan">
+    <div class="grid">
+      <div class="glass"><h2>Hoy · Cronometer</h2><div id="macros"><div class="empty">Cargando…</div></div></div>
+      <div class="glass"><h2>Estructura de comidas</h2>
+        <div class="meal"><div class="h"><div class="n">Desayuno</div><div class="time">6:50</div></div><p>Rápido y con carbohidrato + proteína. Si hay trote en la mañana, algo ligero antes y el desayuno completo después.</p></div>
+        <div class="meal"><div class="h"><div class="n">Comida</div><div class="time">14:15</div></div><p>Plato completo: proteína + carbohidrato + verdura. Es la comida antes de entrenar, no la hagas pesada.</p></div>
+        <div class="meal"><div class="h"><div class="n">Cena</div><div class="time">18:30</div></div><p>Es tu comida de recuperación después de entrenar: proteína, carbohidrato y verdura, y toma agua.</p></div>
+        <div class="note">Los días largos (sábado y domingo) sube los carbohidratos y toma agua durante la sesión.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="shop" class="hide">
+    <div class="glass"><h2>Lista de compras</h2><div id="shopList"></div>
+      <form class="add" id="shopForm"><input id="shopInput" placeholder="Agregar producto…" autocomplete="off"><button>Agregar</button></form>
+    </div>
+  </section>
+
+  <section id="supp" class="hide">
+    <div class="glass"><h2>Suplementos de hoy</h2><div id="suppList"><div class="empty">Cargando…</div></div>
+      <div class="note">Se editan en la pestaña Salud (Daily Stack). Aquí solo se marcan.</div></div>
+  </section>
+</div>
+<script>
+(function () {
+  function todayKey() { try { return DayLib.effectiveDateKey(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  var key = todayKey();
+  var d = new Date();
+  document.getElementById('dateLabel').textContent = d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('on', x === b); });
+      ['plan', 'shop', 'supp'].forEach(function (id) { document.getElementById(id).classList.toggle('hide', id !== b.dataset.t); });
+    });
+  });
+
+  // ---- Macros from Cronometer ----
+  function bar(label, val, target, unit) {
+    var pct = target ? Math.min(100, Math.round(val / target * 100)) : 0;
+    return '<div class="macro"><div class="t">' + label + '<span>' + Math.round(val) + ' / ' + target + ' ' + unit + '</span></div><div class="trk"><div class="fill" style="width:' + pct + '%"></div></div></div>';
+  }
+  function loadMacros() {
+    var box = document.getElementById('macros');
+    if (!window.CronoLib) { return setTimeout(loadMacros, 200); }
+    CronoLib.fetchCronometerData().then(function (r) {
+      if (!r.ok) { box.innerHTML = '<div class="empty">Sin datos de Cronometer todavía (' + (r.reason || 'error') + ').</div>'; return; }
+      var t = CronoLib.loadTargets();
+      var sums = CronoLib.sumNutrientsForDate(r.rows, r.headers, key, t);
+      var by = {}; t.metrics.forEach(function (m) { by[m.id] = m; });
+      function tgt(id) { var m = by[id]; return m ? (m.max || m.min || 0) : 0; }
+      if (!sums.energy) { box.innerHTML = '<div class="empty">Aún no hay comida registrada hoy. Mándame qué comiste y la anoto en Cronometer.</div>'; return; }
+      box.innerHTML = bar('Calorías', sums.energy || 0, tgt('energy'), 'kcal') + bar('Proteína', sums.protein || 0, tgt('protein'), 'g') + bar('Carbohidratos', sums.carbs || 0, tgt('carbs'), 'g') + bar('Grasa', sums.fat || 0, tgt('fat'), 'g');
+    });
+  }
+  loadMacros();
+
+  // ---- Shopping list (local) ----
+  var SK = 'nutricion:shopping_v1';
+  function getShop() { try { return JSON.parse(localStorage.getItem(SK)) || []; } catch (e) { return []; } }
+  function setShop(a) { try { localStorage.setItem(SK, JSON.stringify(a)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function renderShop() {
+    var a = getShop(), el = document.getElementById('shopList');
+    el.innerHTML = a.length ? a.map(function (it, i) { return '<div class="row' + (it.done ? ' done' : '') + '"><input type="checkbox" data-i="' + i + '"' + (it.done ? ' checked' : '') + '><span>' + esc(it.text) + '</span><button data-x="' + i + '" aria-label="Quitar">×</button></div>'; }).join('') : '<div class="empty">Lista vacía. Agrega lo que necesitas comprar.</div>';
+  }
+  document.getElementById('shopList').addEventListener('click', function (e) {
+    var a = getShop();
+    if (e.target.dataset.x != null) { a.splice(+e.target.dataset.x, 1); setShop(a); renderShop(); }
+    else if (e.target.dataset.i != null) { a[+e.target.dataset.i].done = e.target.checked; setShop(a); renderShop(); }
+  });
+  document.getElementById('shopForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var inp = document.getElementById('shopInput'), v = inp.value.trim();
+    if (!v) return; var a = getShop(); a.push({ text: v, done: false }); setShop(a); inp.value = ''; renderShop();
+  });
+  renderShop();
+
+  // ---- Supplements (Daily Stack) ----
+  function renderSupp() {
+    var items = [], taken = {};
+    try { items = JSON.parse(localStorage.getItem('stack:items')) || []; } catch (e) {}
+    try { taken = JSON.parse(localStorage.getItem('stack:taken:' + key)) || {}; } catch (e) {}
+    var el = document.getElementById('suppList');
+    if (!items.length) { el.innerHTML = '<div class="empty">No tienes suplementos en tu Daily Stack. Agrégalos en Salud.</div>'; return; }
+    el.innerHTML = items.map(function (it) {
+      var id = it.id != null ? it.id : it.name, on = !!taken[id];
+      return '<div class="row' + (on ? ' done' : '') + '"><input type="checkbox" data-s="' + esc(id) + '"' + (on ? ' checked' : '') + '><span>' + esc(it.name || it.label || id) + '</span></div>';
+    }).join('');
+  }
+  document.getElementById('suppList').addEventListener('change', function (e) {
+    var id = e.target.dataset.s; if (id == null) return;
+    var taken = {}; try { taken = JSON.parse(localStorage.getItem('stack:taken:' + key)) || {}; } catch (x) {}
+    if (e.target.checked) taken[id] = Date.now(); else delete taken[id];
+    try { localStorage.setItem('stack:taken:' + key, JSON.stringify(taken)); } catch (x) {}
+    renderSupp();
+  });
+  renderSupp();
+})();
+</script>
+</body>
+</html>

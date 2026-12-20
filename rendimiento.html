@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="lock.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
+<title>Rendimiento — Row</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="row-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="daylib.js"></script>
+<script src="sync.js" defer></script>
+<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
+<script src="topbar.js" defer></script>
+<script src="vo2-core.js"></script>
+<link rel="stylesheet" href="vo2-pages.css">
+<link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
+<link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
+</head>
+<body>
+<div class="v-page">
+  <div class="v-head"><div><div class="v-eyebrow">Datos de Garmin</div><h1 class="v-title">Rendimiento</h1></div>
+    <div class="v-tabs" id="tabs"><button class="v-tab on" data-p="7">7 días</button><button class="v-tab" data-p="28">4 semanas</button><button class="v-tab" data-p="84">12 semanas</button><button class="v-tab" data-p="182">6 meses</button></div></div>
+  <div class="v-grid">
+    <section class="v-card v-c12"><div class="v-sum" id="sum"></div></section>
+    <section class="v-card v-c12"><h3 id="barsTitle">Volumen</h3><div class="v-bars" id="bars"></div><div class="v-legend" id="legend"></div></section>
+    <section class="v-card v-c12"><h3>Actividades</h3><div id="list"><div class="v-empty">Cargando…</div></div></section>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var COL = { swim: '#5BC8F5', bike: '#F2C94C', run: '#7BE0A8', strength: '#C9A7FF', other: '#8A8A93' };
+  var NAME = { swim: 'Nado', bike: 'Bici', run: 'Correr', strength: 'Fuerza', other: 'Otro' };
+  var cache = {};
+  function load(p) {
+    var to = V.dayKey(), from = V.addDays(to, -(p - 1));
+    if (cache[p]) return Promise.resolve(cache[p]);
+    return V.garmin(from, to).then(function (a) { cache[p] = { a: a, from: from, to: to }; return cache[p]; });
+  }
+  function bucket(p, from, to) {
+    var b = [], daily = p <= 7;
+    if (daily) { for (var i = 0; i < p; i++) { var k = V.addDays(from, i); b.push({ k: k, label: V.DAYS_ES[new Date(k + 'T12:00:00Z').getUTCDay()].slice(0, 3), t: {} }); } }
+    else { var m = V.mondayOf(from); while (m <= to) { b.push({ k: m, label: m.slice(8) + '/' + m.slice(5, 7), t: {} }); m = V.addDays(m, 7); } }
+    return { b: b, daily: daily };
+  }
+  function render(p) {
+    $('list').innerHTML = '<div class="v-empty">Cargando…</div>';
+    load(p).then(function (d) {
+      var a = d.a;
+      if (!V.secret()) { $('sum').innerHTML = '<div class="v-empty">Sin conexión a Garmin todavía (abre Row desde tu dominio principal).</div>'; $('bars').innerHTML = ''; $('list').innerHTML = ''; return; }
+      var min = 0, km = 0; a.forEach(function (x) { min += x.durationMin || 0; km += (x.distanceMeters || 0) / 1000; });
+      $('sum').innerHTML = '<div><b>' + V.fmtH(min) + '</b><span>Tiempo de entreno</span></div><div><b><span data-count="' + Math.round(km) + '">' + Math.round(km) + '</span> km</b><span>Distancia</span></div><div><b><span data-count="' + a.length + '">' + a.length + '</span></b><span>Sesiones</span></div>';
+      var bk = bucket(p, d.from, d.to), idx = {}; bk.b.forEach(function (x, i) { idx[x.k] = i; });
+      a.forEach(function (x) {
+        var dk = (x.startLocal || '').slice(0, 10); if (!dk) return; var key = bk.daily ? dk : V.mondayOf(dk), i = idx[key]; if (i == null) return;
+        var disc = V.discOf(x); bk.b[i].t[disc] = (bk.b[i].t[disc] || 0) + (x.durationMin || 0);
+      });
+      var max = 1; bk.b.forEach(function (x) { var s = 0; for (var k in x.t) s += x.t[k]; x.s = s; if (s > max) max = s; });
+      $('barsTitle').textContent = bk.daily ? 'Volumen diario (horas)' : 'Volumen semanal (horas)';
+      $('bars').innerHTML = bk.b.map(function (x, bi) {
+        var segs = Object.keys(COL).filter(function (k) { return x.t[k]; }).map(function (k) { return '<div style="height:' + (x.t[k] / max * 100) + '%;background:' + COL[k] + ';min-height:2px"></div>'; }).join('');
+        return '<div class="v-col" style="--i:' + bi + '"><span style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">' + (x.s ? (x.s / 60).toFixed(1) : '') + '</span><div style="display:flex;align-items:flex-end;width:100%;justify-content:center;flex:1"><div class="v-stack" style="height:100%;justify-content:flex-start">' + segs + '</div></div><small>' + x.label + '</small></div>';
+      }).join('');
+      $('legend').innerHTML = Object.keys(COL).map(function (k) { return '<span><i style="background:' + COL[k] + '"></i>' + NAME[k] + '</span>'; }).join('');
+      var recent = a.slice().sort(function (x, y) { return (y.startLocal || '').localeCompare(x.startLocal || ''); }).slice(0, 15);
+      $('list').innerHTML = recent.length ? recent.map(function (x) {
+        var disc = V.discOf(x), m = V.DISC[disc] || ['Actividad', 'activity', '#fff'];
+        return '<div class="v-ses"><div class="v-ico" style="color:' + COL[disc] + '"><i data-lucide="' + (V.DISC[disc] ? V.DISC[disc][1] : 'activity') + '" style="width:22px;height:22px"></i></div><div><b>' + V.esc(x.sportName || NAME[disc]) + '</b><span>' + (x.startLocal || '').slice(0, 10) + ' · ' + V.fmtH(x.durationMin) + (x.distanceMeters ? ' · ' + (x.distanceMeters / 1000).toFixed(1) + ' km' : '') + (x.heartRate ? ' · ' + x.heartRate + ' lpm' : '') + '</span></div></div>';
+      }).join('') : '<div class="v-empty">No hay actividades en este periodo.</div>';
+      V.icons();
+    });
+  }
+  V.whenReady(function () {
+    render(7);
+    $('tabs').onclick = function (e) { var b = e.target.closest('[data-p]'); if (!b) return; document.querySelectorAll('.v-tab').forEach(function (t) { t.classList.toggle('on', t === b); }); render(+b.dataset.p); };
+  });
+})();
+</script>
+</body>
+</html>

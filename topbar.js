@@ -610,20 +610,32 @@ body {
 
   const bottombarHtml = `
 <nav class="bottombar" id="bottombar" role="navigation" aria-label="Main tabs">
-  <a href="main.html" class="bottombar-tab" data-page="main">
-    <i data-lucide="home" class="bottombar-tab-icon"></i><span>Main</span>
+  <a href="hoy.html" class="bottombar-tab" data-page="hoy">
+    <i data-lucide="home" class="bottombar-tab-icon"></i><span>Hoy</span>
   </a>
-  <a href="health.html" class="bottombar-tab" data-page="health">
-    <i data-lucide="pill" class="bottombar-tab-icon"></i><span>Health</span>
+  <a href="semana.html" class="bottombar-tab" data-page="semana">
+    <i data-lucide="calendar-days" class="bottombar-tab-icon"></i><span>Plan</span>
+  </a>
+  <a href="rendimiento.html" class="bottombar-tab" data-page="rendimiento">
+    <i data-lucide="bar-chart-3" class="bottombar-tab-icon"></i><span>Rendimiento</span>
+  </a>
+  <a href="nutricion.html" class="bottombar-tab" data-page="nutricion">
+    <i data-lucide="utensils" class="bottombar-tab-icon"></i><span>Nutrición</span>
+  </a>
+  <a href="recuperacion.html" class="bottombar-tab" data-page="recuperacion">
+    <i data-lucide="heart-pulse" class="bottombar-tab-icon"></i><span>Recuperación</span>
   </a>
   <a href="gym.html" class="bottombar-tab" data-page="training">
-    <i data-lucide="dumbbell" class="bottombar-tab-icon"></i><span>Training</span>
+    <i data-lucide="dumbbell" class="bottombar-tab-icon"></i><span>Entreno</span>
   </a>
-  <a href="habits.html" class="bottombar-tab" data-page="habits">
-    <i data-lucide="list-checks" class="bottombar-tab-icon"></i><span>Habits</span>
+  <a href="health.html" class="bottombar-tab desk-only" data-page="health">
+    <i data-lucide="pill" class="bottombar-tab-icon"></i><span>Salud</span>
   </a>
-  <a href="trends.html" class="bottombar-tab" data-page="trends">
-    <i data-lucide="trending-up" class="bottombar-tab-icon"></i><span>Trends</span>
+  <a href="habits.html" class="bottombar-tab desk-only" data-page="habits">
+    <i data-lucide="list-checks" class="bottombar-tab-icon"></i><span>Hábitos</span>
+  </a>
+  <a href="trends.html" class="bottombar-tab desk-only" data-page="trends">
+    <i data-lucide="trending-up" class="bottombar-tab-icon"></i><span>Tendencias</span>
   </a>
 </nav>`;
 
@@ -720,7 +732,11 @@ body {
     if (p.endsWith('gym.html')) return 'training';
     if (p.endsWith('habits.html')) return 'habits';
     if (p.endsWith('trends.html')) return 'trends';
-    if (p.endsWith('main.html')) return 'main';
+    if (p.endsWith('nutricion.html')) return 'nutricion';
+    if (p.endsWith('main.html') || p.endsWith('hoy.html')) return p.endsWith('hoy.html') ? 'hoy' : 'main';
+    if (p.endsWith('semana.html')) return 'semana';
+    if (p.endsWith('rendimiento.html')) return 'rendimiento';
+    if (p.endsWith('recuperacion.html')) return 'recuperacion';
     return 'hub'; // index.html (the bento hub) — no bottombar tab represents it
   }
 
@@ -729,7 +745,8 @@ body {
     const style = document.createElement('style');
     style.id = 'topbar-style';
     style.textContent = css;
-    document.head.appendChild(style);
+    const _tl0 = document.getElementById('vo2-theme-link');
+    if (_tl0) document.head.insertBefore(style, _tl0); else document.head.appendChild(style);
   }
 
   // Skipped inside iframes (the embedded water tracker) — that page never
@@ -742,7 +759,29 @@ body {
     const style = document.createElement('style');
     style.id = 'topbar-glow-style';
     style.textContent = glowCss;
-    document.head.appendChild(style);
+    const _tl = document.getElementById('vo2-theme-link');
+    if (_tl) document.head.insertBefore(style, _tl); else document.head.appendChild(style);
+    // VO2 redesign layer — appended last so it overrides page styles.
+    if (!document.getElementById('vo2-theme-link')) {
+      const l = document.createElement('link');
+      l.id = 'vo2-theme-link'; l.rel = 'stylesheet'; l.href = 'vo2-theme.css';
+      document.head.appendChild(l);
+    }
+    if (!document.getElementById('vo2-liquid-link')) {
+      const l2 = document.createElement('link');
+      l2.id = 'vo2-liquid-link'; l2.rel = 'stylesheet'; l2.href = 'vo2-liquid.css';
+      document.head.appendChild(l2);
+    }
+    if (!document.getElementById('vo2-es-script') && !window.__vo2Es) {
+      const se = document.createElement('script');
+      se.id = 'vo2-es-script'; se.src = 'vo2-es.js'; se.defer = true;
+      document.head.appendChild(se);
+    }
+    if (!document.getElementById('vo2-motion-script')) {
+      const sm = document.createElement('script');
+      sm.id = 'vo2-motion-script'; sm.src = 'vo2-motion.js'; sm.defer = true;
+      document.head.appendChild(sm);
+    }
   }
 
   // One shared SVG filter for every ring gauge's glow (Today's Score,
