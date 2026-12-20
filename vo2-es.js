@@ -5,6 +5,19 @@
   'use strict';
   if (window.__vo2Es) return; window.__vo2Es = true;
   var D = {
+    /* ---- Agua / dolor ---- */
+    'water coach': 'Control de agua', 'water': 'Agua', 'yesterday': 'Ayer', 'healthy zone': 'zona saludable',
+    'start the day — first one in.': 'Empieza el día: la primera ya.', 'why this target?': '¿Por qué esta meta?',
+    'last 14 days': 'Últimos 14 días', 'nothing logged this day.': 'Nada registrado este día.',
+    'behind pace — drink one in the next hour.': 'Vas atrasado: toma una en la próxima hora.',
+    'strong — way past target.': 'Muy bien: superaste la meta.', 'daily target': 'Meta diaria',
+    '+ sex / age adjustment': '+ Ajuste por sexo / edad', 'weight': 'Peso', 'weight unit': 'Unidad de peso', 'age': 'Edad',
+    'sex': 'Sexo', 'male': 'Hombre', 'female': 'Mujer', 'other': 'Otro', 'profile': 'Perfil', 'display': 'Pantalla',
+    'show water as': 'Mostrar agua como', 'bottles': 'Botellas', 'glasses': 'Vasos', 'bottle size (ml)': 'Tamaño de botella (ml)',
+    'glass size (ml)': 'Tamaño de vaso (ml)', 'caffeine': 'Cafeína', 'average caffeine per day (mg)': 'Cafeína promedio al día (mg)',
+    'reset all': 'Borrar todo', 'export json': 'Exportar JSON', 'settings': 'Ajustes',
+    'any pain/discomfort today?': '¿Algún dolor o molestia hoy?', 'purely informational — never affects your score': 'Solo informativo: nunca afecta tu puntuación',
+    'no': 'No', 'log pain': 'Registrar dolor', 'drank a bottle': 'Tomé una botella', 'drank a glass': 'Tomé un vaso',
     /* ---- Entreno ---- */
     'high recovery': 'Recuperación alta', 'rhr': 'FC reposo',
     '+ add': '+ Añadir', '+ add day': '+ Añadir día', '+ add gym': '+ Añadir gimnasio', '+ add habit': '+ Añadir hábito',
@@ -136,6 +149,12 @@
   ];
   var MONTH = { morning: 'la mañana', evening: 'la noche', midday: 'el mediodía', lunch: 'la comida', anytime: 'cualquier hora' };
   var P = [
+    [/^(BOTTLES|GLASSES|OZ|ML) DRANK (.+)$/i, function (m) { var u = {bottles:'BOTELLAS',glasses:'VASOS',oz:'OZ',ml:'ML'}[m[1].toLowerCase()]; var d = m[2].toUpperCase(); d = d === 'TODAY' ? 'HOY' : d === 'YESTERDAY' ? 'AYER' : d; return u + ' TOMADAS ' + d; }],
+    [/^(\d+) \/ (\d+) — (under target|target hit)\.$/i, function (m) { return m[1] + ' / ' + m[2] + (m[3].toLowerCase() === 'target hit' ? ': meta cumplida.' : ': por debajo de la meta.'); }],
+    [/^(\d+) to go\. Pacing well\.$/i, function (m) { return 'Faltan ' + m[1] + '. Buen ritmo.'; }],
+    [/^Base \((\d+) (kg|lb) × 35 ml\)$/i, function (m) { return 'Base (' + m[1] + ' ' + m[2] + ' × 35 ml)'; }],
+    [/^\+ Exercise \((.+) h\/wk\)$/i, function (m) { return '+ Ejercicio (' + m[1] + ' h/sem)'; }],
+    [/^\+ Caffeine \((.+) mg\/day\)$/i, function (m) { return '+ Cafeína (' + m[1] + ' mg/día)'; }],
     [/^(\d+) day streak$/i, function (m) { return m[1] + (m[1] === '1' ? ' día de racha' : ' días de racha'); }],
     [/^(\d+) of (\d+) sessions$/i, function (m) { return m[1] + ' de ' + m[2] + ' sesiones'; }],
     [/^(\d+) entries$/i, function (m) { return m[1] + ' registros'; }],

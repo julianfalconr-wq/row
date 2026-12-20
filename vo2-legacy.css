@@ -63,3 +63,9 @@ pre,code{ font-family:ui-monospace,Menlo,monospace; }
 
 /* IA de Row apagada: los botones de refrescar no hacen nada, se ocultan */
 #tpGenerateBtn,#ttRefreshBtn{ display:none !important; }
+
+/* Entreno: sin verde, acento dorado */
+.po-day-split, .po-day-split.is-rest { color: #F2C94C !important; }
+.strength-mode-btn.active { background: rgba(242,201,76,.16) !important; border-color: rgba(242,201,76,.6) !important; color: #F2C94C !important; }
+
+.v-eyebrow{ margin-bottom:14px; }
