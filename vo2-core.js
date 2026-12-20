@@ -4,7 +4,7 @@
   'use strict';
   var TZ = 'America/Mexico_City';
   var V = window.V = {};
-  V.RACE = { name: 'AsTri Ixtapa-Zihuatanejo', date: '2027-05-15', note: 'Triatlón olímpico' };
+  V.RACE = { name: 'AsTri Ixtapa-Zihuatanejo', date: '2027-05-15', note: 'Triatlón sprint' };
   V.DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   V.DAYS_ES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   V.DISC = { swim: ['Nado', 'waves', '#5BC8F5'], bike: ['Bici', 'bike', '#F2C94C'], run: ['Correr', 'footprints', '#7BE0A8'], strength: ['Fuerza', 'dumbbell', '#C9A7FF'], rest: ['Descanso', 'moon', '#8A8A93'] };
