@@ -15,6 +15,7 @@
 <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
 <script src="cronometer-lib.js" defer></script>
 <script src="topbar.js" defer></script>
+<script src="vo2-es.js" defer></script>
 <style>
 :root { --surface-1: var(--bg-canvas); }
 html, body { margin: 0; background: var(--bg-canvas); color: var(--text-primary); font-family: var(--font); }
@@ -51,6 +52,7 @@ h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; margin: 8px 0 4
 .note { margin-top: 14px; font-size: 13px; color: var(--text-secondary); background: rgba(242,201,76,.10); border-radius: 14px; padding: 11px 14px; line-height: 1.4; }
 .hide { display: none; }
 </style>
+<link rel="stylesheet" href="food-embed.css">
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
 <link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
 </head>
@@ -62,6 +64,8 @@ h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; margin: 8px 0 4
   <div class="tabs" role="tablist">
     <button class="tab on" data-t="plan">Plan del día</button>
     <button class="tab" data-t="shop">Lista de compras</button>
+    <button class="tab" data-t="cronometer">Cronometer</button>
+    <button class="tab" data-t="foodscan">Escanear comida</button>
     <button class="tab" data-t="supp">Suplementos</button>
   </div>
 
@@ -87,7 +91,690 @@ h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; margin: 8px 0 4
     <div class="glass"><h2>Suplementos de hoy</h2><div id="suppList"><div class="empty">Cargando…</div></div>
       <div class="note">Se editan en la pestaña Salud (Daily Stack). Aquí solo se marcan.</div></div>
   </section>
+
+  <section id="cronometer" class="crono-embed hide">
+    <div class="section-title">Cronometer</div>
+    <div class="crono-card">
+
+      <div id="cronoEmpty" class="crono-empty">
+        <div class="crono-empty-title">Not connected</div>
+        <div class="crono-empty-sub">Import your Cronometer diary export to see your daily nutrition score, macros, and micros here.</div>
+        <a href="cronometer.html" class="crono-empty-link">Go to Cronometer import →</a>
+      </div>
+
+      <div id="cronoContent" style="display:none">
+        <div class="crono-header">
+          <div class="day-nav">
+            <button type="button" class="day-nav-btn" id="cronoDayPrev" aria-label="Previous day">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span class="day-nav-label" id="cronoDayLabel">Today</span>
+            <button type="button" class="day-nav-btn" id="cronoDayNext" aria-label="Next day">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+          <div class="crono-header-actions">
+            <a href="cronometer.html" class="crono-settings-btn" aria-label="Sync Cronometer data"><i data-lucide="refresh-cw" class="crono-settings-icon"></i></a>
+            <button id="cronoSettingsBtn" class="crono-settings-btn" type="button" aria-label="Configure targets"><i data-lucide="settings" class="crono-settings-icon"></i></button>
+          </div>
+        </div>
+
+        <div class="crono-energy-row">
+          <div class="crono-ring">
+            <svg viewBox="0 0 120 120">
+              <circle class="crono-ring-track" cx="60" cy="60" r="52" />
+              <circle class="crono-ring-fill" cx="60" cy="60" r="52" id="cronoRingFill" />
+            </svg>
+            <div class="crono-ring-overlay">
+              <div class="crono-ring-percent" id="cronoRingPercent">—</div>
+              <div class="crono-ring-label">Energy</div>
+            </div>
+          </div>
+          <div class="crono-energy-text">
+            <span class="crono-score-badge">Score <span id="cronoScoreVal">—</span>%</span>
+            <div class="crono-energy-val"><span id="cronoEnergyVal">0</span> / <span id="cronoEnergyTarget">0</span> kcal</div>
+            <div class="crono-energy-sub" id="cronoEnergySub">—</div>
+          </div>
+        </div>
+
+        <div class="crono-bars-title">Macros</div>
+        <div id="cronoMacros"></div>
+
+        <div class="crono-bars-title">Micros</div>
+        <div id="cronoMicros"></div>
+
+        <div id="cronoOtherWrap" style="display:none">
+          <div class="crono-bars-title">Other</div>
+          <div id="cronoOther"></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Cronometer target/weight settings modal -->
+  <div class="modal-bg" id="cronoModalBg">
+    <div class="modal">
+      <h3>Nutrition targets &amp; scoring</h3>
+      <div class="modal-sub">Set your min/max range and point weight per metric. Weights should sum to 100. Add your own nutrients too — match them to a column in your CSV by any text that appears in that column's header.</div>
+
+      <div id="cronoWeightTotal" class="crono-weight-total">
+        <span>Total weight</span>
+        <span id="cronoWeightTotalVal">0 / 100</span>
+      </div>
+
+      <div id="cronoMetricTable" class="crono-metric-table"></div>
+
+      <button type="button" id="cronoAddMetricBtn" class="crono-btn-add">+ Add nutrient / mineral</button>
+
+      <div class="crono-modal-actions">
+        <button type="button" id="cronoSaveTargetsBtn" class="crono-btn-primary">Save</button>
+        <button type="button" id="cronoResetTargetsBtn" class="crono-btn-ghost">Reset to defaults</button>
+        <button type="button" id="cronoCloseModalBtn" class="crono-btn-ghost">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="foodscan" class="foodscan-embed hide">
+    <div class="section-title">Scan Food with AI</div>
+    <div class="crono-card">
+
+      <div class="foodscan-picker">
+        <label class="foodscan-upload-btn">
+          <i data-lucide="camera" class="foodscan-upload-icon"></i> Take photo
+          <input type="file" id="foodscanCameraInput" accept="image/*" capture="environment">
+        </label>
+        <label class="foodscan-upload-btn">
+          <i data-lucide="image" class="foodscan-upload-icon"></i> Choose from library
+          <input type="file" id="foodscanGalleryInput" accept="image/*">
+        </label>
+        <img id="foodscanThumb" class="foodscan-thumb" alt="">
+        <span id="foodscanFilename" class="foodscan-filename"></span>
+        <button type="button" id="foodscanAnalyzeBtn" class="crono-btn-primary" style="display:none">Analyze</button>
+      </div>
+
+      <input type="text" id="foodscanContextInput" class="foodscan-context-input" style="display:none" placeholder="Anything I should know? (e.g. 'made with olive oil', 'this is half a portion')">
+
+      <div class="foodscan-disclaimer">
+        ⚠️ AI estimate from a photo — can have large errors, especially for micros like iodine, manganese, or omega-3. Not added to your Cronometer totals above; this is a separate log.
+      </div>
+
+      <div id="foodscanStatus" class="foodscan-status"></div>
+
+      <div id="foodscanLatest"></div>
+
+      <div id="foodscanHistoryWrap">
+        <button type="button" class="foodscan-history-title foodscan-history-toggle" id="foodscanHistoryToggle" aria-expanded="false">Historial <span class="fh-arrow">▸</span></button>
+        <div id="foodscanHistory" hidden></div>
+      </div>
+    </div>
+  </section>
+
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  'use strict';
+  // Runs after DOMContentLoaded (not immediately) because this script
+  // depends on cronometer-lib.js, which is loaded with `defer` and so
+  // only runs right before DOMContentLoaded itself — an inline script
+  // earlier in body execution order would see window.CronoLib as
+  // undefined.
+  if (typeof window.CronoLib === 'undefined') return;
+  const Crono = window.CronoLib;
+
+  const emptyEl   = document.getElementById('cronoEmpty');
+  const contentEl = document.getElementById('cronoContent');
+  const dayPrevBtn  = document.getElementById('cronoDayPrev');
+  const dayNextBtn  = document.getElementById('cronoDayNext');
+  const dayLabelEl  = document.getElementById('cronoDayLabel');
+  const settingsBtn = document.getElementById('cronoSettingsBtn');
+
+  const ringFill = document.getElementById('cronoRingFill');
+  const ringPct  = document.getElementById('cronoRingPercent');
+  const scoreVal = document.getElementById('cronoScoreVal');
+  const energyVal = document.getElementById('cronoEnergyVal');
+  const energyTarget = document.getElementById('cronoEnergyTarget');
+  const energySub = document.getElementById('cronoEnergySub');
+  const macrosEl = document.getElementById('cronoMacros');
+  const microsEl = document.getElementById('cronoMicros');
+  const otherWrap = document.getElementById('cronoOtherWrap');
+  const otherEl = document.getElementById('cronoOther');
+
+  const RING_C = 2 * Math.PI * 52;
+  ringFill.setAttribute('stroke-dasharray', RING_C);
+  ringFill.setAttribute('stroke-dashoffset', RING_C);
+
+  let data = null;      // { rows, headers }
+  let availableDates = []; // dates with actual synced Cronometer rows, newest first
+  let targets = Crono.loadTargets();
+
+  // ---------- history navigation (Phase E) — same day-by-day pattern
+  // used across Habits/Training/Water/Daily Stack. Defaults to today
+  // (via DayLib, app-wide day-end — this is NOT the score-card-only
+  // override from main.html's Phase A) rather than the most-recently-
+  // SYNCED date like the old dropdown did, so "today" here always means
+  // the same thing it does everywhere else in the app — including
+  // showing a graceful empty state if today just hasn't synced yet,
+  // instead of silently substituting an older day's numbers unlabeled. ----------
+  let viewDateKey = DayLib.effectiveDateKey();
+  function addDaysToKey(dateKey, n) {
+    const d = DayLib.parseDateKey(dateKey);
+    d.setDate(d.getDate() + n);
+    return DayLib.plainDateKey(d);
+  }
+  function formatDayLabel(dateKey) {
+    const todayKey = DayLib.effectiveDateKey();
+    if (dateKey === todayKey) return 'Today';
+    if (dateKey === addDaysToKey(todayKey, -1)) return 'Yesterday';
+    return DayLib.parseDateKey(dateKey).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  function updateDayNavUI() {
+    dayLabelEl.textContent = formatDayLabel(viewDateKey);
+    dayNextBtn.disabled = viewDateKey >= DayLib.effectiveDateKey();
+  }
+  dayPrevBtn.addEventListener('click', () => {
+    viewDateKey = addDaysToKey(viewDateKey, -1);
+    renderForDate(viewDateKey);
+  });
+  dayNextBtn.addEventListener('click', () => {
+    if (viewDateKey >= DayLib.effectiveDateKey()) return;
+    viewDateKey = addDaysToKey(viewDateKey, 1);
+    renderForDate(viewDateKey);
+  });
+
+  function fmtNum(n) {
+    if (n == null) return '—';
+    return Math.round(n * 10) / 10;
+  }
+
+  function barRow(metric, value) {
+    const row = document.createElement('div');
+    row.className = 'crono-bar-row';
+    const ref = metric.kind === 'min' ? metric.min : metric.max;
+    let frac = 0, state = 'ok';
+    if (ref != null && ref > 0 && value != null) frac = Math.min(1, value / ref);
+    if (value == null) { state = 'ok'; frac = 0; }
+    else if (metric.kind === 'range' && metric.min != null && (value < metric.min)) state = 'under';
+    else if (metric.kind === 'range' && metric.max != null && (value > metric.max)) state = 'over';
+    else if (metric.kind === 'max' && metric.max != null && value > metric.max) state = 'over';
+    else if (metric.kind === 'min' && metric.min != null && value < metric.min) state = 'under';
+
+    const target = metric.kind === 'min'
+      ? (metric.min != null ? metric.min + '+' : '—')
+      : metric.kind === 'max'
+        ? (metric.max != null ? 'max ' + metric.max : '—')
+        : (metric.min != null && metric.max != null ? metric.min + '–' + metric.max : '—');
+
+    row.innerHTML =
+      '<div class="crono-bar-head">' +
+        '<span class="crono-bar-label">' + metric.label + '</span>' +
+        '<span class="crono-bar-value">' + fmtNum(value) + ' / ' + target + ' ' + metric.unit + '</span>' +
+      '</div>' +
+      '<div class="crono-bar-track"><div class="crono-bar-fill' + (state !== 'ok' ? ' is-' + state : '') + '" style="width:' + Math.round(frac * 100) + '%"></div></div>';
+    return row;
+  }
+
+  async function renderForDate(dateKey) {
+    updateDayNavUI();
+    // A day with no synced Cronometer rows at all (nothing exported/
+    // synced for it yet, e.g. today before this morning's sync, or any
+    // past day that was just never logged) is NOT the same as "you ate
+    // 0 of everything" — sumNutrientsForDate can't tell the difference
+    // itself (it always returns 0 for an unmatched metric), so that
+    // distinction has to be made here, same graceful-no-data convention
+    // as every other auto-sourced category in this app.
+    const hasData = availableDates.indexOf(dateKey) !== -1;
+    energySub.textContent = formatDayLabel(dateKey) + (hasData ? '' : ' — no data synced');
+    if (!hasData) {
+      scoreVal.textContent = '—';
+      ringFill.setAttribute('stroke-dashoffset', RING_C);
+      ringFill.style.stroke = '';
+      ringPct.textContent = '—';
+      energyVal.textContent = '—';
+      energyTarget.textContent = '—';
+      macrosEl.innerHTML = '<div class="crono-empty-metrics">No Cronometer data synced for this day</div>';
+      microsEl.innerHTML = '';
+      otherEl.innerHTML = '';
+      otherWrap.style.display = 'none';
+      return;
+    }
+
+    // Sodium's target is dynamic on a high-WHOOP-strain TODAY (see
+    // cronometer-lib.js's applySodiumStrainOverride) — day-nav can
+    // browse past days here, and we have no historical per-day strain
+    // fetching wired up, so the override only ever applies when the
+    // date actually being viewed/scored is today; any other day keeps
+    // its normal configured target, unchanged from before this feature.
+    const isViewingToday = dateKey === DayLib.effectiveDateKey();
+    const strainInfo = isViewingToday ? await Crono.fetchWhoopStrainToday(dateKey) : { available: false };
+    const effectiveTargets = Crono.applySodiumStrainOverride(targets, strainInfo);
+
+    const totals = Crono.sumNutrientsForDate(data.rows, data.headers, dateKey, effectiveTargets);
+    totals.supplements = Crono.getStackCompletionForDate(dateKey);
+    const { score } = Crono.computeScore(totals, effectiveTargets);
+
+    scoreVal.textContent = score == null ? '—' : score;
+    if (score != null) Crono.saveScoreForDate(dateKey, score);
+
+    const energyMetric = effectiveTargets.metrics.find((m) => m.id === 'energy') || Crono.DEFAULT_METRICS[0];
+    const energyVal_ = totals.energy;
+    const energyPct = energyMetric.max ? Math.min(100, Math.round(((energyVal_ || 0) / energyMetric.max) * 100)) : 0;
+    ringFill.setAttribute('stroke-dashoffset', RING_C * (1 - energyPct / 100));
+    ringFill.style.stroke = energyPct >= 100 ? 'var(--danger)' : (energyVal_ >= (energyMetric.min || 0) ? 'var(--success)' : 'var(--accent-purple)');
+    ringPct.textContent = energyPct + '%';
+    energyVal.textContent = fmtNum(energyVal_);
+    energyTarget.textContent = (energyMetric.min || '—') + '–' + (energyMetric.max || '—');
+
+    macrosEl.innerHTML = '';
+    microsEl.innerHTML = '';
+    otherEl.innerHTML = '';
+    let macroCount = 0, microCount = 0, otherCount = 0;
+
+    effectiveTargets.metrics.forEach((m) => {
+      if (m.group === 'energy' || m.group === 'supplements') return;
+      const value = totals[m.id];
+      if (m.group === 'macro') { macrosEl.appendChild(barRow(m, value)); macroCount++; }
+      else if (m.group === 'micro') { microsEl.appendChild(barRow(m, value)); microCount++; }
+      else { otherEl.appendChild(barRow(m, value)); otherCount++; }
+    });
+    if (!macroCount) macrosEl.innerHTML = '<div class="crono-empty-metrics">No macro metrics configured</div>';
+    if (!microCount) microsEl.innerHTML = '<div class="crono-empty-metrics">No micro metrics configured</div>';
+    otherWrap.style.display = otherCount ? 'block' : 'none';
+  }
+
+  async function loadAndRender() {
+    const result = await Crono.fetchCronometerData();
+    if (!result.ok) {
+      emptyEl.style.display = 'block';
+      contentEl.style.display = 'none';
+      return;
+    }
+    data = { rows: result.rows, headers: result.headers };
+    availableDates = Crono.listAvailableDates(data.rows, data.headers);
+    if (!availableDates.length) {
+      emptyEl.style.display = 'block';
+      contentEl.style.display = 'none';
+      return;
+    }
+    emptyEl.style.display = 'none';
+    contentEl.style.display = 'block';
+
+    viewDateKey = DayLib.effectiveDateKey();
+    renderForDate(viewDateKey);
+  }
+
+  // ---------- settings modal ----------
+  const modalBg = document.getElementById('cronoModalBg');
+  const metricTable = document.getElementById('cronoMetricTable');
+  const weightTotalWrap = document.getElementById('cronoWeightTotal');
+  const weightTotalVal = document.getElementById('cronoWeightTotalVal');
+
+  function metricRowEl(metric) {
+    const row = document.createElement('div');
+    row.className = 'crono-metric-row';
+    row.dataset.kind = metric.kind;
+    row.dataset.group = metric.group || 'other';
+    row.dataset.id = metric.id;
+    row.dataset.builtin = metric.patterns ? '1' : '0';
+    row.innerHTML =
+      '<div><span class="crono-field-label">Label</span><input type="text" class="f-label" value="' + (metric.label || '') + '"></div>' +
+      '<div><span class="crono-field-label">Unit</span><input type="text" class="f-unit" value="' + (metric.unit || '') + '"></div>' +
+      '<div><span class="crono-field-label">Min</span><input type="number" class="f-min" value="' + (metric.min == null ? '' : metric.min) + '" placeholder="—"></div>' +
+      '<div><span class="crono-field-label">Max</span><input type="number" class="f-max" value="' + (metric.max == null ? '' : metric.max) + '" placeholder="—"></div>' +
+      '<div><span class="crono-field-label">Points</span><input type="number" class="f-weight" value="' + (metric.weight || 0) + '"></div>' +
+      '<button type="button" class="crono-metric-del" aria-label="Remove">×</button>';
+    if (!metric.patterns && metric.group === 'other') {
+      const matchWrap = document.createElement('div');
+      matchWrap.style.gridColumn = '1 / -1';
+      matchWrap.innerHTML = '<span class="crono-field-label">CSV column contains</span><input type="text" class="f-match" value="' + (metric.matchText || '') + '" placeholder="e.g. vitamin d">';
+      row.appendChild(matchWrap);
+    }
+    row.querySelector('.crono-metric-del').addEventListener('click', () => {
+      row.remove();
+      updateWeightTotal();
+    });
+    row.querySelectorAll('.f-weight').forEach((el) => el.addEventListener('input', updateWeightTotal));
+    return row;
+  }
+
+  function updateWeightTotal() {
+    let sum = 0;
+    metricTable.querySelectorAll('.f-weight').forEach((el) => { sum += Number(el.value) || 0; });
+    weightTotalVal.textContent = sum + ' / 100';
+    weightTotalWrap.classList.toggle('is-ok', sum === 100);
+    weightTotalWrap.classList.toggle('is-off', sum !== 100);
+  }
+
+  function openModal() {
+    metricTable.innerHTML = '';
+    targets.metrics.forEach((m) => metricTable.appendChild(metricRowEl(m)));
+    updateWeightTotal();
+    modalBg.classList.add('show');
+  }
+  function closeModal() { modalBg.classList.remove('show'); }
+
+  settingsBtn.addEventListener('click', openModal);
+  document.getElementById('cronoCloseModalBtn').addEventListener('click', closeModal);
+  modalBg.addEventListener('click', (e) => { if (e.target === modalBg) closeModal(); });
+
+  document.getElementById('cronoAddMetricBtn').addEventListener('click', () => {
+    const blank = Crono.makeCustomMetric({ label: '', unit: 'g', kind: 'range', min: '', max: '', weight: 0, matchText: '' });
+    metricTable.appendChild(metricRowEl(blank));
+    updateWeightTotal();
+  });
+
+  document.getElementById('cronoResetTargetsBtn').addEventListener('click', () => {
+    targets = Crono.resetTargets();
+    openModal();
+  });
+
+  document.getElementById('cronoSaveTargetsBtn').addEventListener('click', () => {
+    const rows = Array.from(metricTable.querySelectorAll('.crono-metric-row'));
+    const metrics = [];
+    rows.forEach((row) => {
+      const label = row.querySelector('.f-label').value.trim();
+      if (!label) return; // skip empty rows
+      const unit = row.querySelector('.f-unit').value.trim();
+      const minRaw = row.querySelector('.f-min').value;
+      const maxRaw = row.querySelector('.f-max').value;
+      const weight = Number(row.querySelector('.f-weight').value) || 0;
+      const min = minRaw === '' ? null : Number(minRaw);
+      const max = maxRaw === '' ? null : Number(maxRaw);
+      const kind = min != null && max != null ? 'range' : (max != null ? 'max' : 'min');
+      const isBuiltin = row.dataset.builtin === '1';
+      const matchInput = row.querySelector('.f-match');
+
+      if (isBuiltin) {
+        const original = Crono.DEFAULT_METRICS.find((m) => m.id === row.dataset.id);
+        metrics.push(Object.assign({}, original, { label, unit, min, max, weight, kind: original.kind }));
+      } else {
+        metrics.push(Crono.makeCustomMetric({
+          label, unit, kind, min, max, weight,
+          matchText: matchInput ? matchInput.value.trim() : label,
+        }));
+      }
+    });
+    targets = { metrics };
+    Crono.saveTargets(targets);
+    closeModal();
+    if (data) renderForDate(viewDateKey);
+  });
+
+  // Cross-device sync for cronometer_targets_v1/cronometer_score_history_v1
+  // (Cronometer nutrition targets + score history) — previously pure
+  // localStorage with no sync path at all. Deliberately a DIFFERENT
+  // appKey from both 'health' (this page's own Daily Stack/water mirror
+  // above) and 'cronometer' (the server-written raw diary cache from
+  // api/cronometer-data.js) — reusing either would recreate the exact
+  // shared-row collision bug just fixed for health.html/po-water.html.
+  if (typeof initCloudSync === 'function') {
+    initCloudSync({
+      appKey: 'cronometer-local',
+      syncedKeys: ['cronometer_targets_v1', 'cronometer_score_history_v1'],
+      onApplied: function () {
+        targets = Crono.loadTargets();
+        if (data) renderForDate(viewDateKey);
+      }
+    });
+  }
+
+  loadAndRender();
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  'use strict';
+
+  const HISTORY_KEY = 'foodscan_history_v1'; // separate from every Cronometer key on purpose
+  const MAX_HISTORY = 20;
+
+  // Fixed 29-nutrient list, in the exact order/spelling requested. Kept as
+  // one source of truth so the rendered grid always shows all of them
+  // (with "—" for anything the model returned null for) in a stable order.
+  const NUTRIENTS = [
+    { id: 'estimatedWeightG',    label: 'Estimated Weight',    unit: 'g' },
+    { id: 'energy',              label: 'Energy',              unit: 'kcal' },
+    { id: 'totalFat',            label: 'Total Fat',           unit: 'g' },
+    { id: 'saturatedFat',        label: 'Saturated Fat',       unit: 'g' },
+    { id: 'transFat',            label: 'Trans Fat',           unit: 'g' },
+    { id: 'cholesterol',         label: 'Cholesterol',         unit: 'mg' },
+    { id: 'sodium',              label: 'Sodium',               unit: 'mg' },
+    { id: 'totalCarbohydrates',  label: 'Total Carbohydrates', unit: 'g' },
+    { id: 'fiber',               label: 'Fiber',               unit: 'g' },
+    { id: 'sugars',              label: 'Sugars',               unit: 'g' },
+    { id: 'addedSugars',         label: 'Added Sugars',        unit: 'g' },
+    { id: 'netCarbs',            label: 'Net Carbs',           unit: 'g' },
+    { id: 'starch',              label: 'Starch',               unit: 'g' },
+    { id: 'fructose',            label: 'Fructose',            unit: 'g' },
+    { id: 'protein',             label: 'Protein',             unit: 'g' },
+    { id: 'water',               label: 'Water',                unit: 'g' },
+    { id: 'vitaminA',            label: 'Vitamin A',           unit: 'mcg' },
+    { id: 'vitaminC',            label: 'Vitamin C',           unit: 'mg' },
+    { id: 'vitaminD',            label: 'Vitamin D',           unit: 'mcg' },
+    { id: 'vitaminE',            label: 'Vitamin E',           unit: 'mg' },
+    { id: 'vitaminK',            label: 'Vitamin K',           unit: 'mcg' },
+    { id: 'calcium',             label: 'Calcium',              unit: 'mg' },
+    { id: 'iron',                label: 'Iron',                 unit: 'mg' },
+    { id: 'potassium',           label: 'Potassium',           unit: 'mg' },
+    { id: 'magnesium',           label: 'Magnesium',           unit: 'mg' },
+    { id: 'manganese',           label: 'Manganese',           unit: 'mg' },
+    { id: 'copper',              label: 'Copper',                unit: 'mg' },
+    { id: 'iodine',              label: 'Iodine',               unit: 'mcg' },
+    { id: 'zinc',                label: 'Zinc',                  unit: 'mg' },
+    { id: 'omega3',              label: 'Omega-3',              unit: 'g' },
+  ];
+
+  const cameraInput  = document.getElementById('foodscanCameraInput');
+  const galleryInput = document.getElementById('foodscanGalleryInput');
+  const thumbEl      = document.getElementById('foodscanThumb');
+  const filenameEl   = document.getElementById('foodscanFilename');
+  const analyzeBtn   = document.getElementById('foodscanAnalyzeBtn');
+  const contextInput = document.getElementById('foodscanContextInput');
+  const statusEl     = document.getElementById('foodscanStatus');
+  const latestEl     = document.getElementById('foodscanLatest');
+  const historyEl    = document.getElementById('foodscanHistory');
+  (function () {
+    const tg = document.getElementById('foodscanHistoryToggle');
+    if (!tg) return;
+    tg.addEventListener('click', function () {
+      const open = historyEl.hidden;
+      historyEl.hidden = !open;
+      tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+      tg.querySelector('.fh-arrow').textContent = open ? '▾' : '▸';
+    });
+  })();
+
+  let pendingDataUrl = null;
+
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch (e) { return []; }
+  }
+  function saveScan(entry) {
+    const h = loadHistory();
+    h.unshift(entry);
+    while (h.length > MAX_HISTORY) h.pop();
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); } catch (e) {}
+    return h;
+  }
+
+  function setStatus(msg, kind) {
+    statusEl.textContent = msg || '';
+    statusEl.classList.toggle('is-error', kind === 'error');
+    statusEl.classList.toggle('is-loading', kind === 'loading');
+  }
+
+  // Downscale + re-encode as JPEG before upload — keeps the request small
+  // and reliable (Vercel functions cap request body size) regardless of
+  // how large the original camera photo is.
+  function compressImage(dataUrl, maxDim, quality) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+          else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+        }
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        try { resolve(c.toDataURL('image/jpeg', quality)); }
+        catch (e) { resolve(dataUrl); }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
+  function handleFileSelected(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      pendingDataUrl = String(e.target.result || '');
+      thumbEl.src = pendingDataUrl;
+      thumbEl.style.display = 'block';
+      filenameEl.textContent = file.name;
+      analyzeBtn.style.display = 'inline-block';
+      contextInput.style.display = 'block';
+      setStatus('');
+    };
+    reader.onerror = () => setStatus('Could not read that photo.', 'error');
+    reader.readAsDataURL(file);
+  }
+
+  cameraInput.addEventListener('change', () => handleFileSelected(cameraInput.files[0]));
+  galleryInput.addEventListener('change', () => handleFileSelected(galleryInput.files[0]));
+
+  function fmtVal(v) {
+    if (v == null || v === '') return '—';
+    const n = Number(v);
+    if (isNaN(n)) return String(v);
+    return Math.round(n * 10) / 10;
+  }
+
+  function nutrientGridHtml(nutrients) {
+    return '<div class="foodscan-nutrient-grid">' + NUTRIENTS.map((n) => {
+      const raw = nutrients ? nutrients[n.id] : null;
+      const empty = raw == null || raw === '';
+      return '<div class="foodscan-nutrient-cell">' +
+        '<div class="foodscan-nutrient-val' + (empty ? ' is-empty' : '') + '">' + fmtVal(raw) + (empty ? '' : ' ' + n.unit) + '</div>' +
+        '<div class="foodscan-nutrient-label">' + n.label + '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  function resultCardHtml(entry, collapsed) {
+    const when = new Date(entry.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return '<div class="foodscan-result' + (collapsed ? ' is-collapsed' : '') + '">' +
+      '<div class="foodscan-result-head">' +
+        '<strong>' + (collapsed ? '▸' : '▾') + ' ' + escapeHtml(entry.description || 'Scan') + '</strong>' +
+        '<span class="foodscan-result-time">' + when + '</span>' +
+      '</div>' +
+      '<div class="foodscan-desc">' + escapeHtml(entry.description || '') + '</div>' +
+      nutrientGridHtml(entry.nutrients) +
+    '</div>';
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function renderHistory() {
+    const h = loadHistory();
+    if (!h.length) {
+      latestEl.innerHTML = '';
+      historyEl.innerHTML = '<div class="foodscan-empty">No scans yet — take a photo above to try it.</div>';
+      return;
+    }
+    latestEl.innerHTML = resultCardHtml(h[0], false);
+    latestEl.querySelector('.foodscan-result-head').addEventListener('click', () => {
+      latestEl.querySelector('.foodscan-result').classList.toggle('is-collapsed');
+      const arrow = latestEl.querySelector('.foodscan-result-head strong');
+      arrow.textContent = arrow.textContent.replace(/^./, latestEl.querySelector('.foodscan-result').classList.contains('is-collapsed') ? '▸' : '▾');
+    });
+
+    const rest = h.slice(1);
+    if (!rest.length) { historyEl.innerHTML = ''; return; }
+    historyEl.innerHTML = rest.map((e) => resultCardHtml(e, true)).join('');
+    historyEl.querySelectorAll('.foodscan-result').forEach((card) => {
+      const head = card.querySelector('.foodscan-result-head');
+      head.addEventListener('click', () => {
+        card.classList.toggle('is-collapsed');
+        const arrow = head.querySelector('strong');
+        arrow.textContent = arrow.textContent.replace(/^./, card.classList.contains('is-collapsed') ? '▸' : '▾');
+      });
+    });
+  }
+
+  // Descripciones viejas en inglés: se traducen una sola vez y se guardan.
+  let translating = false;
+  async function translateOldDescriptions() {
+    if (translating) return;
+    const hist = loadHistory();
+    const idx = [];
+    hist.forEach((e, i) => {
+      const d = (e && e.description) || '';
+      if (d && !e.es && /\b(the|with|and|of|on|appears|shows|plate|served|topped)\b/i.test(d) && !/[áéíóúñ¿¡]/i.test(d)) idx.push(i);
+    });
+    if (!idx.length) return;
+    translating = true;
+    try {
+      const res = await fetch('/api/food-scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ translate: idx.map((i) => hist[i].description) }) });
+      const j = await res.json();
+      if (!res.ok || !j.ok || !Array.isArray(j.translations)) return;
+      const cur = loadHistory();
+      idx.forEach((i, k) => { if (cur[i] && cur[i].description === hist[i].description) { cur[i].description = j.translations[k]; cur[i].es = true; } });
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(cur)); } catch (e) {}
+      renderHistory();
+    } catch (e) {} finally { translating = false; }
+  }
+
+  analyzeBtn.addEventListener('click', async () => {
+    if (!pendingDataUrl) return;
+    analyzeBtn.disabled = true;
+    cameraInput.disabled = true;
+    galleryInput.disabled = true;
+    contextInput.disabled = true;
+    setStatus('Compressing photo…', 'loading');
+    try {
+      const compressed = await compressImage(pendingDataUrl, 1024, 0.8);
+      const userContext = contextInput.value.trim();
+      setStatus('Analyzing photo — this can take a few seconds…', 'loading');
+      const res = await fetch('/api/food-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: compressed, userContext: userContext || undefined }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error((json && json.error) || ('HTTP ' + res.status));
+
+      const entry = { ts: Date.now(), description: json.description || '', nutrients: json.nutrients || {} };
+      saveScan(entry);
+      renderHistory();
+      setStatus('Done.', null);
+
+      pendingDataUrl = null;
+      thumbEl.style.display = 'none';
+      filenameEl.textContent = '';
+      analyzeBtn.style.display = 'none';
+      contextInput.style.display = 'none';
+      contextInput.value = '';
+      cameraInput.value = '';
+      galleryInput.value = '';
+    } catch (e) {
+      setStatus('Scan failed: ' + (e.message || String(e)), 'error');
+    } finally {
+      analyzeBtn.disabled = false;
+      cameraInput.disabled = false;
+      galleryInput.disabled = false;
+      contextInput.disabled = false;
+    }
+  });
+
+  renderHistory(); translateOldDescriptions();
+});
+</script>
 <script>
 (function () {
   function todayKey() { try { return DayLib.effectiveDateKey(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } }
@@ -98,9 +785,15 @@ h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; margin: 8px 0 4
   document.querySelectorAll('.tab').forEach(function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('on', x === b); });
-      ['plan', 'shop', 'supp'].forEach(function (id) { document.getElementById(id).classList.toggle('hide', id !== b.dataset.t); });
+      ['plan', 'shop', 'cronometer', 'foodscan', 'supp'].forEach(function (id) { document.getElementById(id).classList.toggle('hide', id !== b.dataset.t); });
     });
   });
+
+  // abrir la pestaña indicada en la URL (#cronometer, #foodscan...)
+  (function () {
+    var h = (location.hash || '').slice(1), b = h && document.querySelector('.tab[data-t="' + h + '"]');
+    if (b) b.click();
+  })();
 
   // ---- Macros from Cronometer ----
   function bar(label, val, target, unit) {
