@@ -4754,7 +4754,11 @@ img, video, canvas, svg { max-width: 100%; }
   (async function alignRotationToRhythm() {
     try {
       if (currentStrengthMode() !== 'fullbody') return;
-      const rot = weeklyRotationFromRhythm(await fetchWeeklyRhythm());
+      const secret = getSecret();
+      if (!secret) return;
+      const rr = await fetch('/api/sync-state?resource=weekly-rhythm', { headers: { 'x-dashboard-secret': secret } });
+      const rj = await rr.json();
+      const rot = weeklyRotationFromRhythm(rj && rj.ok ? rj.rhythm : null);
       if (!rot) return;
       const a = state.splitAnchor || {};
       const same = Array.isArray(state.splitRotation) && state.splitRotation.join('|') === rot.join('|')
