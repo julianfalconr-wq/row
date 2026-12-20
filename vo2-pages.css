@@ -84,4 +84,6 @@ table.v-t th:last-child,table.v-t td:last-child{padding-right:0}
 /* Recuperación: aprovechar espacio (barra en la tabla, stats en tarjeta Hoy) */
 .v-t .rb{display:inline-block;vertical-align:middle;margin-left:12px;width:clamp(60px,12vw,150px);height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
 .v-t .rb>i{display:block;height:100%;border-radius:99px}
-.v-ringrow .v-stat{margin-top:18px;gap:22px}
+.v-hoyr{flex:1;min-width:220px}
+.v-stat2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px;margin-top:20px}
+.v-stat2 b{font-size:26px}
