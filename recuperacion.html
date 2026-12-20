@@ -46,7 +46,7 @@
 
   function stats(t) {
     function c(v, l) { return '<div><b>' + v + '</b><span>' + l + '</span></div>'; }
-    return '<div class="v-stat v-stat2">' + c(t.sleepH != null ? t.sleepH + ' h' : '—', 'Sueño') + c(t.sleepPerf != null ? t.sleepPerf + '%' : '—', 'Calidad del sueño') + c(t.hrv != null ? t.hrv + ' ms' : '—', 'HRV') + c(t.rhr != null ? t.rhr : '—', 'FC reposo') + '</div>';
+    return '<div class="v-stat v-stat2">' + c(t.sleepH != null ? t.sleepH + '<small>h</small>' : '—', 'Sueño') + c(t.sleepPerf != null ? t.sleepPerf + '%' : '—', 'Calidad del sueño') + c(t.hrv != null ? t.hrv + '<small>ms</small>' : '—', 'HRV') + c(t.rhr != null ? t.rhr : '—', 'FC reposo') + '</div>';
   }
 
   function spark(rows) {

@@ -55,7 +55,7 @@
     var z = V.zone(latest.rec);
     var sl = days[0] && days[0].sleepH != null ? days[0] : (days.filter(function (d) { return d.sleepH != null; })[0] || {});
     el.innerHTML = '<div class="v-ringrow">' + V.ring(latest.rec, 130, z.c) + '<div><b style="font:700 18px Inter">' + z.t + '</b><div class="v-muted">Recuperación WHOOP</div></div></div>' +
-      '<div class="v-stat"><div><b>' + (sl.sleepH != null ? '<span data-count="' + sl.sleepH + '" data-dec="1">' + sl.sleepH + '</span> h' : '—') + '</b><span>Sueño</span></div><div><b>' + (latest.hrv != null ? '<span data-count="' + latest.hrv + '">' + latest.hrv + '</span> ms' : '—') + '</b><span>HRV</span></div><div><b>' + (latest.rhr != null ? latest.rhr : '—') + '</b><span>FC reposo</span></div></div>';
+      '<div class="v-stat"><div><b>' + (sl.sleepH != null ? '<span data-count="' + sl.sleepH + '" data-dec="1">' + sl.sleepH + '</span><small>h</small>' : '—') + '</b><span>Sueño</span></div><div><b>' + (latest.hrv != null ? '<span data-count="' + latest.hrv + '">' + latest.hrv + '</span><small>ms</small>' : '—') + '</b><span>HRV</span></div><div><b>' + (latest.rhr != null ? latest.rhr : '—') + '</b><span>FC reposo</span></div></div>';
     paintNotes();
   }
 

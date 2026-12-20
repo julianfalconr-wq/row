@@ -87,3 +87,7 @@ table.v-t th:last-child,table.v-t td:last-child{padding-right:0}
 .v-hoyr{flex:1;min-width:220px}
 .v-stat2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px;margin-top:20px}
 .v-stat2 b{font-size:26px}
+
+/* cifras: el número grande y dorado, la unidad pequeña y neutra */
+.v-stat b>span,.v-sum b>span{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit}
+.v-stat b small,.v-sum b small{font-size:.5em;font-weight:600;margin-left:3px;letter-spacing:0;-webkit-text-fill-color:var(--text-secondary);color:var(--text-secondary)}
