@@ -35,16 +35,18 @@
   function revealAll() { document.querySelectorAll('.v-title').forEach(reveal); }
 
   /* ---- magnetic controls ---- */
-  var MAG = '.v-btn,.v-tab,.v-day,.topbar-water-add,.topbar-icon-btn,.bottombar-tab';
+  var MAG = 'button,[role="button"],a.btn,.btn,.v-btn,.v-tab,.v-day,.v-check,.chip,.topbar-icon-btn,.bottombar-tab,.chat-fab,input[type="button"],input[type="submit"],select,.tab,.seg button';
+  var NOMAG = '.topbar-water-wrap,.no-mag,.v-modal,.vo2-splash,input[type="range"]';
   var magEl = null;
-  function resetMag(el) { if (!el) return; el.style.transition = 'transform .45s cubic-bezier(.34,1.56,.64,1)'; el.style.transform = ''; }
+  function resetMag(el) { if (!el) return; el.style.transition = 'translate .45s cubic-bezier(.34,1.56,.64,1)'; el.style.translate = ''; }
   function onMove(e) {
     var m = e.target.closest && e.target.closest(MAG);
+    if (m && m.closest(NOMAG)) m = null;
     if (m !== magEl) { resetMag(magEl); magEl = m; }
     if (m) {
       var r = m.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-      var k = 0.22, mx = Math.max(-7, Math.min(7, dx * k)), my = Math.max(-7, Math.min(7, dy * k));
-      m.style.transition = 'transform .12s ease-out'; m.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
+      var big = Math.max(r.width, r.height) > 220, k = big ? 0.06 : 0.22, lim = big ? 4 : 7, mx = Math.max(-lim, Math.min(lim, dx * k)), my = Math.max(-lim, Math.min(lim, dy * k));
+      m.style.transition = 'translate .12s ease-out'; m.style.translate = mx + 'px ' + my + 'px';
     }
     var c = e.target.closest && e.target.closest('.v-card');
     if (c) {

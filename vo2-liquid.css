@@ -120,7 +120,7 @@ table.v-t tr:hover td{ background:rgba(255,255,255,.035); }
 
 /* page transitions: fade + blur, content only (never the sidebar/topbar) */
 @keyframes vo2In{ from{ opacity:0; filter:blur(8px); transform:translateY(8px); } to{ opacity:1; filter:none; transform:none; } }
-body.vo2-in > *:not(#bottombar):not(#topbar):not(.chat-fab):not(.vo2-splash):not(script):not(style){ animation:vo2In .42s cubic-bezier(.2,.8,.2,1) both; }
+body > *:not(#bottombar):not(#topbar):not(.chat-fab):not(.vo2-splash):not(script):not(style):not(link):not([id*=lock]):not([class*=modal]):not([class*=toast]):not([class*=chat]){ animation:vo2In .42s cubic-bezier(.2,.8,.2,1) both; }
 body.vo2-leave > *:not(#bottombar):not(#topbar):not(.chat-fab):not(.vo2-splash){ opacity:0 !important; filter:blur(8px); transform:translateY(-6px); transition:opacity .16s ease-in, filter .16s ease-in, transform .16s ease-in; animation:none !important; }
 
 /* word reveal */
@@ -160,3 +160,10 @@ body.vo2-leave > *:not(#bottombar):not(#topbar):not(.chat-fab):not(.vo2-splash){
   *,*::before,*::after{ animation:none !important; transition-duration:.01ms !important; }
   .vw > span{ transform:none; }
 }
+
+/* water + : drawn with geometry so it is exactly centred */
+.topbar-water-add{ position:relative; font-size:0 !important; color:#FFF6D6 !important; }
+.topbar-water-add::before,.topbar-water-add::after{ content:''; position:absolute; left:50%; top:50%; background:currentColor; border-radius:2px; translate:-50% -50%; }
+.topbar-water-add::before{ width:14px; height:2.4px; }
+.topbar-water-add::after{ width:2.4px; height:14px; }
+.topbar-water-add.flash{ color:#14110a !important; }

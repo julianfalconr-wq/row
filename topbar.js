@@ -758,7 +758,8 @@ body {
     const style = document.createElement('style');
     style.id = 'topbar-glow-style';
     style.textContent = glowCss;
-    document.head.appendChild(style);
+    const _tl = document.getElementById('vo2-theme-link');
+    if (_tl) document.head.insertBefore(style, _tl); else document.head.appendChild(style);
     // VO2 redesign layer — appended last so it overrides page styles.
     if (!document.getElementById('vo2-theme-link')) {
       const l = document.createElement('link');
