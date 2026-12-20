@@ -2302,6 +2302,29 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // Descripciones viejas en inglés: se traducen una sola vez y se guardan.
+  let translating = false;
+  async function translateOldDescriptions() {
+    if (translating) return;
+    const hist = loadHistory();
+    const idx = [];
+    hist.forEach((e, i) => {
+      const d = (e && e.description) || '';
+      if (d && !e.es && /\b(the|with|and|of|on|appears|shows|plate|served|topped)\b/i.test(d) && !/[áéíóúñ¿¡]/i.test(d)) idx.push(i);
+    });
+    if (!idx.length) return;
+    translating = true;
+    try {
+      const res = await fetch('/api/food-scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ translate: idx.map((i) => hist[i].description) }) });
+      const j = await res.json();
+      if (!res.ok || !j.ok || !Array.isArray(j.translations)) return;
+      const cur = loadHistory();
+      idx.forEach((i, k) => { if (cur[i] && cur[i].description === hist[i].description) { cur[i].description = j.translations[k]; cur[i].es = true; } });
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(cur)); } catch (e) {}
+      renderHistory();
+    } catch (e) {} finally { translating = false; }
+  }
+
   analyzeBtn.addEventListener('click', async () => {
     if (!pendingDataUrl) return;
     analyzeBtn.disabled = true;
@@ -2344,7 +2367,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
 
-  renderHistory();
+  renderHistory(); translateOldDescriptions();
 });
 </script>
 <script>
