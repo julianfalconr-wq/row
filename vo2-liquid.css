@@ -1,0 +1,95 @@
+/* vo2-liquid.css — "liquid glass" finish layer, loaded AFTER vo2-theme.css.
+   Delete the <link> in topbar.js to fall back to vo2-theme.css. */
+:root{
+  --lg-fill: linear-gradient(145deg, rgba(255,255,255,.15) 0%, rgba(255,255,255,.055) 38%, rgba(255,255,255,.03) 100%);
+  --lg-rim: linear-gradient(140deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.10) 24%, rgba(255,255,255,.04) 55%, rgba(255,255,255,.22) 100%);
+  --lg-shadow: 0 1px 0 rgba(255,255,255,.28) inset, 0 -1px 0 rgba(255,255,255,.04) inset, 0 0 42px rgba(255,255,255,.035) inset, 0 28px 60px -12px rgba(0,0,0,.65), 0 8px 18px rgba(0,0,0,.35);
+  --lg-blur: blur(30px) saturate(190%) brightness(1.06);
+  --gold-text: linear-gradient(180deg,#FFF6D6,#F2C94C 70%,#C99C1E);
+}
+body{
+  background-image:
+    radial-gradient(ellipse 55% 42% at 78% 6%, rgba(242,201,76,.26), transparent 62%),
+    radial-gradient(ellipse 48% 40% at 8% 28%, rgba(230,120,60,.16), transparent 64%),
+    radial-gradient(ellipse 60% 46% at 52% 112%, rgba(91,200,245,.13), transparent 62%),
+    radial-gradient(ellipse 40% 30% at 92% 72%, rgba(201,167,255,.10), transparent 62%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMax slice'><defs><linearGradient id='a' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23463b2a' stop-opacity='.55'/><stop offset='1' stop-color='%23100f0d' stop-opacity='.95'/></linearGradient><linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%232a2620'/><stop offset='1' stop-color='%23090908'/></linearGradient><linearGradient id='c' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23161411'/><stop offset='1' stop-color='%23060606'/></linearGradient></defs><path d='M0 560 L170 420 L300 500 L470 330 L640 470 L760 380 L960 520 L1120 360 L1300 480 L1460 400 L1600 470 V900 H0Z' fill='url(%23a)'/><path d='M0 650 L140 540 L290 620 L450 500 L620 610 L790 520 L950 640 L1130 530 L1300 630 L1480 540 L1600 600 V900 H0Z' fill='url(%23b)'/><path d='M0 760 L200 690 L380 740 L560 670 L760 750 L980 690 L1180 760 L1400 700 L1600 750 V900 H0Z' fill='url(%23c)'/></svg>") !important;
+  background-size: auto, auto, auto, auto, cover !important;
+  background-position: center, center, center, center, center bottom !important;
+  background-attachment: fixed !important;
+  background-repeat: no-repeat !important;
+}
+body::after{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:1; opacity:.055; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.v-card, .glass, .card, .ru-card{
+  position:relative;
+  background: var(--lg-fill) !important;
+  border: 0 !important;
+  -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-shadow) !important;
+  border-radius: 28px !important;
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s;
+}
+.v-card::before, .glass::before, .card::before, .ru-card::before{
+  content:""; position:absolute; inset:0; border-radius:inherit; padding:1.2px; pointer-events:none; z-index:2;
+  background: var(--lg-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.v-card::after, .glass::after{
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+  background: radial-gradient(120% 70% at 12% -10%, rgba(255,255,255,.14), transparent 55%), radial-gradient(80% 50% at 100% 110%, rgba(242,201,76,.07), transparent 60%);
+}
+.v-card > *, .glass > *{ position:relative; z-index:1; }
+.v-race > svg.art{ position:absolute; z-index:0; }
+.v-race::after{ z-index:0 !important; }
+.v-card:hover{ transform:translateY(-2px); }
+
+/* ---- Type + details ---- */
+.v-title{ font-weight:800; letter-spacing:-.045em; text-shadow:0 2px 30px rgba(0,0,0,.45); }
+.v-eyebrow{ color:#D8B54A; letter-spacing:.2em; }
+.v-card h3{ display:flex; align-items:center; gap:9px; color:#C9C5BB; letter-spacing:.16em; }
+.v-card h3::before{ content:""; width:7px; height:7px; border-radius:50%; background:#F2C94C; box-shadow:0 0 12px rgba(242,201,76,.9); }
+.v-stat b,.v-sum b,.v-day b{ font-variant-numeric:tabular-nums; }
+.v-sum b, .v-stat b{ background:var(--gold-text); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.v-sum span,.v-stat span{ letter-spacing:.06em; text-transform:uppercase; font-size:11px; font-weight:600; }
+.v-ringrow svg{ filter:drop-shadow(0 0 16px rgba(242,201,76,.28)); }
+.v-pill{ background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.07)); box-shadow:0 1px 0 rgba(255,255,255,.3) inset, 0 6px 14px rgba(0,0,0,.25); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); border:0; }
+.v-pill.gold{ background:linear-gradient(180deg,rgba(255,226,140,.34),rgba(242,201,76,.14)); color:#FFE08A; }
+.v-btn{ background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07)); border:0; box-shadow:0 1px 0 rgba(255,255,255,.35) inset, 0 8px 18px rgba(0,0,0,.3); transition:transform .2s; }
+.v-btn:hover{ transform:translateY(-1px); }
+.v-btn.gold,.v-act .ok,.v-tab.on,.v-day.on{ box-shadow:0 1px 0 rgba(255,255,255,.7) inset, 0 8px 24px rgba(242,201,76,.35); }
+.v-tabs{ background:rgba(0,0,0,.32); box-shadow:0 1px 0 rgba(255,255,255,.12) inset, 0 10px 24px rgba(0,0,0,.35); -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); border:0; }
+.v-day{ background:var(--lg-fill); border:0; box-shadow:0 1px 0 rgba(255,255,255,.25) inset, 0 12px 26px rgba(0,0,0,.35); -webkit-backdrop-filter:blur(22px) saturate(180%); backdrop-filter:blur(22px) saturate(180%); transition:transform .25s; }
+.v-day:hover{ transform:translateY(-3px); }
+.v-day.on{ background:linear-gradient(180deg,#FBF3D0,#F2C94C); }
+.v-day.today:not(.on){ box-shadow:0 0 0 1.5px rgba(242,201,76,.65) inset, 0 12px 26px rgba(0,0,0,.35); }
+.v-ico{ background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05)); box-shadow:0 1px 0 rgba(255,255,255,.3) inset, 0 6px 14px rgba(0,0,0,.3); }
+.v-bar{ background:rgba(0,0,0,.35); box-shadow:0 1px 3px rgba(0,0,0,.6) inset; height:14px; }
+.v-bar i{ background:linear-gradient(90deg,#9C7A1E,#F2C94C 60%,#FFE9A6); box-shadow:0 0 16px rgba(242,201,76,.55); }
+.v-stack{ box-shadow:0 8px 18px rgba(0,0,0,.35); }
+.v-stack div{ background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 60%); }
+table.v-t tr:hover td{ background:rgba(255,255,255,.035); }
+.v-modal{ background:linear-gradient(145deg,rgba(40,38,34,.92),rgba(18,18,20,.94)); box-shadow:0 1px 0 rgba(255,255,255,.3) inset, 0 40px 90px rgba(0,0,0,.7); -webkit-backdrop-filter:blur(30px); backdrop-filter:blur(30px); }
+
+/* ---- Sidebar / bottom bar as one floating liquid pane ---- */
+@media (min-width:1024px){
+  .bottombar{ background:var(--lg-fill) !important; border:0 !important; -webkit-backdrop-filter:var(--lg-blur) !important; backdrop-filter:var(--lg-blur) !important; box-shadow:var(--lg-shadow) !important; border-radius:32px !important; }
+  .bottombar::before{ content:""; position:absolute; inset:0; border-radius:inherit; padding:1.2px; pointer-events:none; background:var(--lg-rim); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0); }
+  .bottombar-tab{ border-radius:18px !important; transition:background .25s, transform .2s; }
+  .bottombar-tab:hover{ background:rgba(255,255,255,.07) !important; transform:translateX(2px); }
+  .bottombar-tab.active{ background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.07)) !important; box-shadow:0 1px 0 rgba(255,255,255,.4) inset, 0 8px 20px rgba(0,0,0,.35), 0 0 24px rgba(242,201,76,.12) !important; color:#fff !important; }
+  .bottombar-tab.active .bottombar-tab-icon{ color:#F2C94C; filter:drop-shadow(0 0 8px rgba(242,201,76,.6)); }
+}
+@media (max-width:1023px){
+  .bottombar{ background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05)) !important; -webkit-backdrop-filter:var(--lg-blur) !important; backdrop-filter:var(--lg-blur) !important; box-shadow:0 1px 0 rgba(255,255,255,.25) inset, 0 -10px 30px rgba(0,0,0,.4) !important; }
+}
+
+/* ---- Entrance ---- */
+@keyframes lgUp{ from{ opacity:0; transform:translateY(14px) scale(.985); } to{ opacity:1; transform:none; } }
+.v-card, .v-day{ animation:lgUp .6s cubic-bezier(.2,.8,.2,1) both; }
+.v-grid > :nth-child(2){ animation-delay:.05s } .v-grid > :nth-child(3){ animation-delay:.1s } .v-grid > :nth-child(4){ animation-delay:.15s } .v-grid > :nth-child(5){ animation-delay:.2s } .v-grid > :nth-child(6){ animation-delay:.25s }
+@media (prefers-reduced-motion:reduce){ .v-card,.v-day{ animation:none } }
+*{ scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.22) transparent; }
