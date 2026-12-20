@@ -772,6 +772,11 @@ body {
       l2.id = 'vo2-liquid-link'; l2.rel = 'stylesheet'; l2.href = 'vo2-liquid.css';
       document.head.appendChild(l2);
     }
+    if (!document.getElementById('vo2-es-script') && !window.__vo2Es) {
+      const se = document.createElement('script');
+      se.id = 'vo2-es-script'; se.src = 'vo2-es.js'; se.defer = true;
+      document.head.appendChild(se);
+    }
     if (!document.getElementById('vo2-motion-script')) {
       const sm = document.createElement('script');
       sm.id = 'vo2-motion-script'; sm.src = 'vo2-motion.js'; sm.defer = true;

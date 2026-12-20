@@ -95,7 +95,13 @@
     'e.g. read': 'p. ej. Leer', 'times / week': 'veces / semana', 'crushing it': 'Rompiéndola', 'room to improve': 'Hay margen de mejora',
     'rough day': 'Día difícil', 'not done': 'No hecho', 'training session completed': 'Sesión de entreno completada',
     'water completion %': 'Agua completada %', 'cronometer calories %': 'Calorías Cronometer %', 'cronometer protein %': 'Proteína Cronometer %',
-    'edit habit': 'Editar hábito', 'nothing logged yet today': 'Aún no hay nada registrado hoy', 'nothing logged yet': 'Aún no hay nada registrado',
+    'edit habit': 'Editar hábito',
+    'pull day': 'Día de tirón', 'push day': 'Día de empuje', 'leg day': 'Día de pierna', 'legs day': 'Día de pierna',
+    'aim for 5-10 clean reps, once you hit 10+, push for more': 'Busca 5–10 repeticiones limpias. Cuando llegues a 10+, sube la carga.',
+    'aim for 5-10 clean reps. once you hit 10+, push for more': 'Busca 5–10 repeticiones limpias. Cuando llegues a 10+, sube la carga.',
+    'no past workouts yet': 'Aún no hay entrenos pasados.', 'no activities logged yet': 'Aún no hay actividades registradas.',
+    'no scans yet — take a photo above to try it': 'Aún no hay escaneos: toma una foto arriba para probar.',
+    "add row to your home screen to get daily check-in notifications — safari tabs can't receive them in the background on ios": 'Añade Row a tu pantalla de inicio para recibir avisos diarios: las pestañas de Safari no pueden recibirlos en segundo plano en iOS.', 'nothing logged yet today': 'Aún no hay nada registrado hoy', 'nothing logged yet': 'Aún no hay nada registrado',
     /* ---- Tendencias ---- */
     'body weight': 'Peso corporal', 'find patterns': 'Buscar patrones', 'habits — daily completion %': 'Hábitos: cumplimiento diario %',
     'nutrition — protein & calories': 'Nutrición: proteína y calorías', 'strength — sessions per week': 'Fuerza: sesiones por semana',
@@ -138,13 +144,16 @@
     [/^(\d+) \/ (\d+) taken today · resets at (.+)$/i, function (m) { return m[1] + ' / ' + m[2] + ' tomados hoy · se reinicia a las ' + m[3]; }],
     [/^— \/ — taken today · resets at day-end$/i, function () { return '— / — tomados hoy · se reinicia al terminar el día'; }],
     [/^(.+) — missed (\w+) dose$/i, function (m) { return m[1] + ' — dosis de ' + (MONTH[m[2].toLowerCase()] || m[2]) + ' omitida'; }],
+    [/^(\d+) of (\d+) days scored · (\d+) with nothing logged$/i, function (m) { return m[1] + ' de ' + m[2] + ' días puntuados · ' + m[3] + ' sin registros'; }],
+    [/^([\d.,]+) of ([\d.,]+) km$/i, function (m) { return m[1] + ' de ' + m[2] + ' km'; }],
+    [/^(TODAY · )?(SUN|MON|TUE|WED|THU|FRI|SAT), (JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC) (\d+)$/i, function (m) { var d = { sun: 'dom', mon: 'lun', tue: 'mar', wed: 'mié', thu: 'jue', fri: 'vie', sat: 'sáb' }, mo = { jan: 'ene', feb: 'feb', mar: 'mar', apr: 'abr', may: 'may', jun: 'jun', jul: 'jul', aug: 'ago', sep: 'sep', oct: 'oct', nov: 'nov', dec: 'dic' }; return (m[1] ? 'Hoy · ' : '') + d[m[2].toLowerCase()] + ', ' + m[4] + ' ' + mo[m[3].toLowerCase()]; }],
     [/^(\d+) \/ (\d+)$/i, null]
   ];
   P.pop();
   function tr(s) {
     var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), core = m[2];
     if (!core || !/[A-Za-z]{2}/.test(core)) return s;
-    var key = core.toLowerCase().replace(/[’‘]/g, "'"), out = Object.prototype.hasOwnProperty.call(D, key) ? D[key] : null, i, r;
+    var key = core.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(/\.$/, ''), out = Object.prototype.hasOwnProperty.call(D, key) ? D[key] : null, i, r;
     if (out == null) { for (i = 0; i < P.length && out == null; i++) { r = core.match(P[i][0]); if (r) out = P[i][1](r); } }
     if (out == null) { for (i = 0; i < LONG.length; i++) { if (LONG[i][0].test(core)) { out = LONG[i][1]; break; } } }
     if (out == null) return s;
