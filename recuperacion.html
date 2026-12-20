@@ -55,7 +55,7 @@
   V.whenReady(function () {
     paintCheck();
     V.whoopDays(12).then(function (days) {
-      if (!days) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">Conecta WHOOP en Salud para ver tus datos.</div>'; $('spark').innerHTML = ''; return; }
+      if (!days || !days.length) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">Conecta WHOOP en Salud para ver tus datos.</div>'; $('spark').innerHTML = ''; return; }
       var rows = days.slice(0, 10), t = rows.filter(function (r) { return r.rec != null; })[0];
       if (t) { var z = V.zone(t.rec); $('now').innerHTML = '<div class="v-ringrow">' + V.ring(t.rec, 130, z.c) + '<div><b style="font:700 20px Inter">' + z.t + '</b><div class="v-muted">HRV ' + (t.hrv != null ? t.hrv + ' ms' : '—') + ' · FC reposo ' + (t.rhr != null ? t.rhr : '—') + '</div></div></div>'; }
       $('tbl').innerHTML = '<table class="v-t"><thead><tr><th>Día</th><th>Sueño</th><th>Calidad</th><th>Recuperación</th><th>HRV</th><th>FC reposo</th></tr></thead><tbody>' + rows.map(function (r) {
