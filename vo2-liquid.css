@@ -180,3 +180,6 @@ table.v-t tr:hover td{ background:rgba(255,255,255,.035); }
 
 /* chat button: was anchored to the old 76px rail and floated over content */
 @media (min-width:1024px){ .chat-fab{ left:auto !important; right:24px !important; bottom:24px !important; } }
+
+/* AI chat is off: hide the floating chat button everywhere (delete this rule to bring it back) */
+.chat-fab{ display:none !important; }
