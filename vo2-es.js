@@ -19,7 +19,7 @@
     'delete': 'Eliminar', 'delete this exercise': 'Eliminar este ejercicio', 'delete this routine': 'Eliminar esta rutina',
     'distance (km)': 'Distancia (km)', 'done': 'Listo', '✓ done': '✓ Listo', 'duration (min)': 'Duración (min)',
     'edit': 'Editar', 'edit / delete': 'Editar / eliminar', 'edit split rotation': 'Editar rotación del split',
-    'enter weight': 'Ingresa el peso', 'est. 1rm': '1RM estimado', 'exercise': 'Ejercicio', 'exercises': 'Ejercicios',
+    'enter weight': 'Ingresa el peso', 'enter weight (kg)': 'Ingresa el peso (kg)', 'est. 1rm': '1RM estimado', 'exercise': 'Ejercicio', 'exercises': 'Ejercicios',
     'export json': 'Exportar JSON', 'flip camera': 'Voltear cámara', 'from library': 'De la biblioteca', 'generate / regenerate': 'Generar / regenerar', 'generate objectives': 'Generar objetivos',
     'gym': 'Gimnasio', 'gyms': 'Gimnasios', 'history': 'Historial', 'import json': 'Importar JSON',
     'import whoop workouts': 'Importar entrenos de WHOOP', 'import garmin workouts': 'Importar entrenos de Garmin',
@@ -125,6 +125,7 @@
     'reviewing your last 7 days… this can take a few seconds.': 'Revisando tus últimos 7 días… puede tardar unos segundos.'
   };
   /* textos largos: se reconocen por el inicio */
+  (function () { var N = {}; Object.keys(D).forEach(function (k) { N[k.replace(/\s+/g, ' ').replace(/\.$/, '')] = D[k]; }); D = N; })();
   var LONG = [
     [/^A holistic recap of your last 7 days/i, 'Un resumen integral de tus últimos 7 días: puntuación, hábitos, peso, nutrición, WHOOP, fuerza, actividades y finanzas si están sincronizadas. Lo que salió bien y lo que no, con tus números reales de la semana.'],
     [/^Looks for real correlations/i, 'Busca correlaciones reales entre todo lo anterior (puntuación, hábitos, peso, nutrición, WHOOP, fuerza y actividades) con tus propios datos del rango elegido. Algo que ninguna app por separado, como Cronometer o WHOOP, podría ver.'],
@@ -167,8 +168,9 @@
   var busy = false;
   function node(n) {
     if (n.nodeType === 3) { var t = tr(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; return; }
-    if (n.nodeType !== 1 || SKIP[n.tagName] || n.hasAttribute('data-no-es')) return;
+    if (n.nodeType !== 1 || n.hasAttribute('data-no-es')) return;
     ['placeholder', 'title', 'aria-label'].forEach(function (a) { if (n.hasAttribute(a)) { var v = n.getAttribute(a), t = tr(v); if (t !== v) n.setAttribute(a, t); } });
+    if (SKIP[n.tagName]) return;
     for (var c = n.firstChild; c; c = c.nextSibling) node(c);
   }
   function run(root) { busy = true; try { node(root); } finally { busy = false; } }
