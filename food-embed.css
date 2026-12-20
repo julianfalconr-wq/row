@@ -1,0 +1,294 @@
+/* Cronometer + escaneo de comida (movidos de Salud a Nutrición) */
+/* iOS Safari auto-zooms on focus for any input/textarea/select under
+   16px font-size, and never zooms back out on blur since this page's
+   viewport meta tag has no maximum-scale/user-scalable restriction.
+   Several of this file's own inputs are well under that threshold
+   (e.g. .crono-metric-row input at 12px, .stack-input at 13px).
+   !important reliably beats every existing per-component rule, none
+   of which use !important themselves. */
+
+.section-title {
+  font-family: var(--font-mono);
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin: 0 4px 14px;
+  display: flex; align-items: center; gap: 12px;
+}
+.section-title::before { content: '≡'; font-size: 14px; opacity: 0.5; }
+/* ===== Cronometer ===== */
+.crono-embed { margin-top: 56px; }
+@media (max-width: 480px) { .crono-embed { margin-top: 40px; } }
+.crono-card {
+  background: var(--bg-card);
+  border-radius: 16px;
+  padding: 22px 22px 18px;
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+}
+.crono-empty {
+  text-align: center;
+  padding: 22px 8px 10px;
+}
+.crono-empty-title { font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
+.crono-empty-sub { font-size: 13px; color: var(--text-tertiary); max-width: 320px; margin: 0 auto 16px; line-height: 1.5; }
+.crono-empty-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 18px; border-radius: var(--radius-pill);
+  background: var(--accent); color: var(--btn-primary-text);
+  text-decoration: none; font-size: 13px; font-weight: 700;
+}
+.crono-header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 16px;
+}
+/* Shared history-navigation pattern (Phase E) — back/forward one day
+   at a time plus a plain date label ("Today" / "Yesterday" / a short
+   date), no jump-to-date picker. Deliberately generic class names
+   (not .crono-*) since this exact same block is meant to be copied
+   verbatim into every other section this phase touches (Habits,
+   Training, Water, Daily Stack) so the pattern reads identically
+   everywhere rather than drifting per page. */
+/* margin-bottom standardized to 14px — see habits.html's identical
+   copy for the full reasoning (was inconsistent per page, reported as
+   visually cramped against whatever follows). */
+.day-nav { display: flex; align-items: center; gap: 4px; min-width: 0; margin-bottom: 14px; }
+.day-nav-btn {
+  flex-shrink: 0; width: 30px; height: 30px; border-radius: 8px;
+  background: transparent; border: 1px solid var(--border-strong);
+  color: var(--text-tertiary); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: color 0.15s, border-color 0.15s;
+}
+.day-nav-btn:hover { color: var(--text-primary); border-color: var(--text-tertiary); }
+.day-nav-btn:disabled { opacity: 0.35; cursor: default; }
+.day-nav-btn:disabled:hover { color: var(--text-tertiary); border-color: var(--border-strong); }
+.day-nav-label {
+  min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: inherit; font-size: 13px; font-weight: 700; color: var(--text-primary);
+  padding: 0 4px;
+}
+.crono-settings-btn {
+  flex-shrink: 0;
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-tertiary);
+  font-size: 15px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  text-decoration: none;
+  transition: color 0.15s, border-color 0.15s;
+}
+.crono-settings-btn:hover { color: var(--text-primary); border-color: var(--text-tertiary); }
+.crono-settings-icon { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.75; }
+.crono-header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.crono-energy-row {
+  display: flex; align-items: center; gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.crono-ring { position: relative; width: 132px; height: 132px; flex-shrink: 0; }
+.crono-ring svg { width: 100%; height: 100%; display: block; }
+.crono-ring-track { fill: none; stroke: var(--border); stroke-width: 11; }
+.crono-ring-fill {
+  fill: none; stroke: var(--accent-purple); stroke-width: 11; stroke-linecap: round;
+  transform: rotate(-90deg); transform-origin: 60px 60px;
+  /* Shared ring-glow filter, injected once per page by topbar.js as
+     #row-ring-glow — see row-ui.css's .ru-ring-fill comment. Previously
+     a local <filter id="cronoRingGlow"> (removed from the markup below,
+     along with this element's own `filter="..."` attribute) duplicating
+     the exact same feGaussianBlur recipe per-instance. */
+  filter: url(#row-ring-glow);
+  transition: stroke 0.5s, stroke-dashoffset 0.7s cubic-bezier(0.22,1,0.36,1);
+}
+.crono-ring-overlay {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.crono-ring-percent { font-size: 26px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.02em; line-height: 1; }
+.crono-ring-label { margin-top: 3px; font-family: var(--font-mono); font-size: 9px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-tertiary); }
+.crono-energy-text { display: flex; flex-direction: column; gap: 8px; }
+.crono-score-badge {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+  padding: 5px 12px; border-radius: var(--radius-pill);
+  background: rgba(196,181,253,0.12); border: 1px solid rgba(196,181,253,0.30);
+  color: var(--accent-purple); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.crono-energy-val { font-family: var(--font-mono); font-size: 15px; color: var(--text-primary); font-weight: 600; }
+.crono-energy-sub { font-size: 12px; color: var(--text-tertiary); }
+.crono-bars-title {
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--text-tertiary); margin: 18px 0 10px;
+}
+.crono-bar-row + .crono-bar-row { margin-top: 12px; }
+.crono-bar-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+.crono-bar-label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.crono-bar-value { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-tertiary); }
+.crono-bar-track { height: 7px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+.crono-bar-fill { height: 100%; border-radius: var(--radius-pill); background: var(--success); transition: width 0.5s ease, background 0.3s ease; }
+.crono-bar-fill.is-under { background: var(--accent-amber); }
+.crono-bar-fill.is-over { background: var(--danger); }
+.crono-empty-metrics { text-align: center; font-size: 12px; font-style: italic; color: var(--text-tertiary); padding: 8px 0; }
+/* ----- Settings modal ----- */
+.modal-bg {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.65); backdrop-filter: blur(6px);
+  z-index: 100; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-bg.show { display: flex; }
+.modal {
+  width: 100%; max-width: 620px;
+  background: var(--bg-dropdown);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 22px; max-height: 88vh; overflow-y: auto;
+}
+.modal h3 { margin: 0 0 4px; font-size: 17px; font-weight: 700; color: var(--text-primary); }
+.modal .modal-sub { font-size: 12px; color: var(--text-tertiary); margin-bottom: 16px; }
+.crono-weight-total {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px; border-radius: var(--radius-sm); margin-bottom: 14px;
+  background: var(--bg-secondary); border: 1px solid var(--border);
+  font-size: 12.5px; font-weight: 700; color: var(--text-secondary);
+}
+.crono-weight-total.is-off { color: var(--danger); border-color: rgba(255,107,107,0.35); }
+.crono-weight-total.is-ok { color: var(--success); border-color: rgba(107,227,164,0.35); }
+.crono-metric-table { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.crono-metric-row {
+  display: grid;
+  grid-template-columns: 1.4fr 0.6fr 0.7fr 0.7fr 0.6fr auto;
+  gap: 6px; align-items: center;
+  padding: 8px; border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+}
+.crono-metric-row input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-family: inherit; font-size: 12px;
+  padding: 7px 8px; border-radius: 8px; outline: none;
+  -moz-appearance: textfield;
+}
+.crono-metric-row input::-webkit-outer-spin-button,
+.crono-metric-row input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.crono-metric-row input:focus { border-color: var(--accent); }
+.crono-metric-row .crono-field-label { font-size: 9px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; display: block; }
+.crono-metric-del {
+  border: 0; background: transparent; color: var(--text-tertiary);
+  font-size: 17px; cursor: pointer; padding: 4px 6px;
+}
+.crono-metric-del:hover { color: var(--danger); }
+@media (max-width: 620px) {
+  .crono-metric-row { grid-template-columns: 1fr 1fr; grid-auto-rows: auto; }
+  .crono-metric-del { grid-column: 1 / -1; justify-self: end; }
+}
+.crono-modal-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.crono-btn-primary {
+  padding: 10px 18px; border: 0; border-radius: var(--radius-sm);
+  background: var(--accent); color: var(--btn-primary-text);
+  font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.crono-btn-ghost {
+  padding: 10px 16px; border-radius: var(--radius-sm);
+  background: transparent; border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.crono-btn-add {
+  width: 100%; padding: 9px; border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong); background: transparent;
+  color: var(--text-tertiary);
+  font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  margin-bottom: 14px;
+}
+.crono-btn-add:hover { color: var(--text-primary); border-color: var(--text-tertiary); }
+/* ===== Scan Food with AI ===== */
+.foodscan-embed { margin-top: 56px; }
+@media (max-width: 480px) { .foodscan-embed { margin-top: 40px; } }
+.foodscan-picker { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.foodscan-upload-btn {
+  padding: 10px 16px; border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong); background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.foodscan-upload-btn:hover { color: var(--text-primary); border-color: var(--text-tertiary); }
+.foodscan-upload-btn input[type="file"] { display: none; }
+.foodscan-upload-icon { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.75; flex-shrink: 0; }
+.foodscan-thumb {
+  width: 56px; height: 56px; border-radius: var(--radius-sm); object-fit: cover;
+  border: 1px solid var(--border-strong); display: none;
+}
+.foodscan-filename {
+  font-size: 12px; color: var(--text-tertiary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px;
+}
+.foodscan-context-input {
+  display: block; width: 100%; margin-top: 12px;
+  padding: 9px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong); background: var(--bg-input);
+  color: var(--text-primary); font-family: inherit; font-size: 12.5px;
+}
+.foodscan-context-input::placeholder { color: var(--text-quaternary); }
+.foodscan-context-input:focus { outline: none; border-color: var(--accent); }
+.foodscan-disclaimer {
+  font-size: 11px; color: var(--text-tertiary); line-height: 1.5;
+  background: var(--bg-secondary); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 9px 12px; margin-top: 14px;
+}
+.foodscan-status {
+  margin-top: 12px; font-size: 12px; color: var(--text-tertiary); min-height: 16px;
+}
+.foodscan-status.is-error { color: var(--danger); }
+.foodscan-status.is-loading { color: var(--accent); }
+.foodscan-result {
+  margin-top: 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.foodscan-result-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 10px; margin-bottom: 6px; cursor: pointer;
+}
+.foodscan-result-time {
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--text-tertiary); white-space: nowrap;
+}
+.foodscan-desc { font-size: 13px; color: var(--text-primary); line-height: 1.45; margin-bottom: 12px; }
+.foodscan-nutrient-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 8px;
+}
+.foodscan-result.is-collapsed .foodscan-desc,
+.foodscan-result.is-collapsed .foodscan-nutrient-grid { display: none; }
+.foodscan-nutrient-cell {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px;
+}
+.foodscan-nutrient-val {
+  font-size: 14px; font-weight: 700; color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.foodscan-nutrient-val.is-empty { color: var(--text-quaternary); font-weight: 500; }
+.foodscan-nutrient-label {
+  margin-top: 3px; font-size: 9px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-tertiary);
+}
+.foodscan-history-title {
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--text-tertiary); margin: 18px 0 10px;
+}
+.foodscan-history-toggle { display:flex; align-items:center; gap:8px; width:100%; background:none; border:0; cursor:pointer; font-family:inherit; text-align:left; }
+.foodscan-history-toggle .fh-arrow { font-size:11px; }
+.foodscan-empty { text-align: center; font-size: 12px; font-style: italic; color: var(--text-tertiary); padding: 10px 0; }
+/* Was "margin: 4px 0 8px" — a more-specific ID override that
+   silently won over .day-nav's own margin-bottom above (8px < the
+   14px standard), the exact inconsistency being fixed here. Keeps
+   the small 4px top offset (visual alignment with .sf-eyebrow beside
+   it) but matches the shared bottom value now. */
+#stackDayNav { margin: 4px 0 14px; }
