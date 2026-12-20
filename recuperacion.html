@@ -44,11 +44,9 @@
     };
   }
 
-  function avg(rows, k) { var a = rows.filter(function (r) { return r[k] != null; }); return a.length ? Math.round(a.reduce(function (s, r) { return s + r[k]; }, 0) / a.length) : null; }
-  function stats(t, rows) {
-    var ar = avg(rows, 'rec'), ah = avg(rows, 'hrv');
+  function stats(t) {
     function c(v, l) { return '<div><b>' + v + '</b><span>' + l + '</span></div>'; }
-    return '<div class="v-stat">' + c(t.sleepH != null ? t.sleepH + ' h' : '—', 'Sueño') + c(t.sleepPerf != null ? t.sleepPerf + '%' : '—', 'Calidad') + c(ar != null ? ar + '%' : '—', 'Rec. prom. 10 d') + c(ah != null ? ah + ' ms' : '—', 'HRV prom. 10 d') + '</div>';
+    return '<div class="v-stat v-stat2">' + c(t.sleepH != null ? t.sleepH + ' h' : '—', 'Sueño') + c(t.sleepPerf != null ? t.sleepPerf + '%' : '—', 'Calidad del sueño') + c(t.hrv != null ? t.hrv + ' ms' : '—', 'HRV') + c(t.rhr != null ? t.rhr : '—', 'FC reposo') + '</div>';
   }
 
   function spark(rows) {
@@ -66,7 +64,7 @@
     V.whoopDays(12).then(function (days) {
       if (!days || !days.length) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">Conecta WHOOP en Salud para ver tus datos.</div>'; $('spark').innerHTML = ''; return; }
       var rows = days.slice(0, 10), t = rows.filter(function (r) { return r.rec != null; })[0];
-      if (t) { var z = V.zone(t.rec); $('now').innerHTML = '<div class="v-ringrow">' + V.ring(t.rec, 130, z.c) + '<div><b style="font:700 20px Inter">' + z.t + '</b><div class="v-muted">HRV ' + (t.hrv != null ? t.hrv + ' ms' : '—') + ' · FC reposo ' + (t.rhr != null ? t.rhr : '—') + '</div>' + stats(t, rows) + '</div></div>'; }
+      if (t) { var z = V.zone(t.rec); $('now').innerHTML = '<div class="v-ringrow">' + V.ring(t.rec, 170, z.c) + '<div class="v-hoyr"><b style="font:700 24px Inter">' + z.t + '</b>' + stats(t) + '</div></div>'; }
       $('tbl').innerHTML = '<table class="v-t"><thead><tr><th>Día</th><th>Sueño</th><th>Calidad</th><th>Recuperación</th><th>HRV</th><th>FC reposo</th></tr></thead><tbody>' + rows.map(function (r) {
         var z = V.zone(r.rec), dn = V.DAYS_ES[new Date(r.date + 'T12:00:00Z').getUTCDay()].slice(0, 3) + ' ' + r.date.slice(8);
         return '<tr><td>' + dn + '</td><td>' + (r.sleepH != null ? r.sleepH + ' h' : '—') + '</td><td>' + (r.sleepPerf != null ? r.sleepPerf + '%' : '—') + '</td><td>' + (z ? '<span class="z" style="background:' + z.c + '"></span>' + r.rec + '%<i class="rb"><i style="width:' + r.rec + '%;background:' + z.c + '"></i></i>' : '—') + '</td><td>' + (r.hrv != null ? r.hrv + ' ms' : '—') + '</td><td>' + (r.rhr != null ? r.rhr : '—') + '</td></tr>';
