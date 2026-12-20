@@ -9986,7 +9986,7 @@ img, video, canvas, svg { max-width: 100%; }
     beforeCarbsMinG: 20, beforeCarbsMaxG: 30,
     afterCarbsPerKg: 1, afterProteinPerKg: 0.3,
   };
-  const FUELING_FOOTER_TEXT = 'Reference estimate, not medical advice. Test in training, never debut on race day. Talk to a sports nutritionist.';
+  const FUELING_FOOTER_TEXT = 'Estimación de referencia, no es consejo médico. Pruébalo en entrenamientos, nunca estrenes algo el día de la carrera.';
   // 'easy'/'long'/'technique' = easy; 'pace'/'interval' = hard (race
   // sessions have no dedicated kind of their own in this app's rhythm
   // model — see this feature's own investigation note — so a
@@ -10056,8 +10056,8 @@ img, video, canvas, svg { max-width: 100%; }
     const isSwim = discipline === 'swim';
     const timingMarks = (!needed || isSwim) ? null : fuelingTimingMarks(discipline, minutes);
     const timingNote = isSwim
-      ? 'Only practical in a pool at the wall; otherwise fuel before.'
-      : (timingMarks && timingMarks.length ? 'Gel at ' + timingMarks.join(', ') + ' min' : 'No gel timing needed — eat normally.');
+      ? 'En alberca solo se puede en la orilla: mejor come antes.'
+      : (timingMarks && timingMarks.length ? 'Gel en el min ' + timingMarks.join(', ') : 'No hace falta gel: come normal.');
     return {
       needed, minutes, discipline, intensity,
       carbsPerHourG, totalCarbsG, gels,
@@ -10084,35 +10084,51 @@ img, video, canvas, svg { max-width: 100%; }
   const FUELING_DISCIPLINE_ORDER = { bike: 0, run: 1, swim: 2 };
   function renderFuelingHtml(sessions, settings) {
     const ordered = sessions.slice().sort((a, b) => (FUELING_DISCIPLINE_ORDER[a.discipline] ?? 9) - (FUELING_DISCIPLINE_ORDER[b.discipline] ?? 9));
+    const DL = { bike: 'Bici', run: 'Correr', swim: 'Nado' }, IL = { easy: 'fácil', moderate: 'moderada', hard: 'fuerte' };
     return ordered.map((session) => {
       const f = computeFueling(session, settings);
-      const discLabel = f.discipline.charAt(0).toUpperCase() + f.discipline.slice(1);
+      const discLabel = DL[f.discipline] || f.discipline;
       if (!f.needed) {
         return (
-          '<details class="tt-fueling-block"><summary>Fueling — ' + escapeHtml(discLabel) + ' (' + f.minutes + ' min): no fueling needed</summary>' +
-          '<div class="tt-fueling-body">No need, eat normally.<div class="tt-fueling-footer">' + escapeHtml(f.footer) + '</div></div></details>'
+          '<details class="tt-fueling-block"><summary>Fueling · ' + escapeHtml(discLabel) + ' (' + f.minutes + ' min): no hace falta</summary>' +
+          '<div class="tt-fueling-body">Solo agua, un trago cada 15–20 min. Come normal antes y después.<div class="tt-fueling-footer">' + escapeHtml(f.footer) + '</div></div></details>'
         );
       }
-      const recipeHtml = f.recipe
-        ? ('<h5>Home gel recipe (' + f.recipe.gels + ' gel' + (f.recipe.gels === 1 ? '' : 's') + ')</h5>' +
-           'Maltodextrin ' + f.recipe.maltodextrinG + 'g + fructose ' + f.recipe.fructoseG + 'g + water ' + f.recipe.waterG + 'g' +
-           (f.recipe.pectinTsp > 0 ? ' + pectin ' + f.recipe.pectinTsp + ' tsp (optional)' : '') + ' — ' + f.recipe.totalCarbsG + 'g carbs total.<br>' +
-           (f.recipe.sugarVersionApplicable ? 'Sugar version: table sugar ' + settings.gelSizeG + 'g per gel.' : ''))
+      const isBike = f.discipline === 'bike';
+      const gels = isBike ? Math.max(0, Math.round((f.totalCarbsG - 30) / settings.gelSizeG)) : f.gels;
+      const duringTxt = isBike
+        ? ('Meta: ' + f.carbsPerHourG + ' g de carbos por hora (~' + f.totalCarbsG + ' g en total).<br>Ánfora de 750 ml con 30 g de azúcar y ~1.5 g de sal, a tragos cada 10–15 min' + (gels ? '<br>Más ' + gels + ' gel' + (gels === 1 ? '' : 'es') + ' de ' + settings.gelSizeG + ' g. ' + escapeHtml(f.timingNote) : '.') + '<br>Agua sola aparte.')
+        : ('Meta: ' + f.carbsPerHourG + ' g de carbos por hora = ' + f.totalCarbsG + ' g en total = ' + f.gels + ' gel' + (f.gels === 1 ? '' : 'es') + '.<br>' + escapeHtml(f.timingNote) + '<br>Líquido ~' + f.fluidMlPerHour + ' ml por hora.' + (f.sodium ? ' Sodio ~' + f.sodium.minMg + '–' + f.sodium.maxMg + ' mg por hora.' : ''));
+      const recipeHtml = (!isBike && f.recipe)
+        ? ('<h5>Gel casero (' + f.recipe.gels + ')</h5>' +
+           'Maltodextrina ' + f.recipe.maltodextrinG + ' g + fructosa ' + f.recipe.fructoseG + ' g + agua ' + f.recipe.waterG + ' g' +
+           (f.recipe.pectinTsp > 0 ? ' + pectina ' + f.recipe.pectinTsp + ' cdta (opcional)' : '') + ': ' + f.recipe.totalCarbsG + ' g de carbos en total.')
         : '';
       return (
-        '<details class="tt-fueling-block" open><summary>Fueling — ' + escapeHtml(discLabel) + ' (' + f.minutes + ' min, ' + f.intensity + ')</summary>' +
+        '<details class="tt-fueling-block" open><summary>Fueling · ' + escapeHtml(discLabel) + ' (' + f.minutes + ' min, ' + IL[f.intensity] + ')</summary>' +
         '<div class="tt-fueling-body">' +
-          '<h5>During</h5>' +
-          f.carbsPerHourG + 'g/h carbs = ' + f.totalCarbsG + 'g total = ' + f.gels + ' gel' + (f.gels === 1 ? '' : 's') + '.<br>' +
-          escapeHtml(f.timingNote) + '<br>' +
-          'Fluid ~' + f.fluidMlPerHour + 'ml/h.' + (f.sodium ? ' Sodium ~' + f.sodium.minMg + '-' + f.sodium.maxMg + 'mg/h.' : '') +
-          '<h5>Before</h5>' + f.before.minG + '-' + f.before.maxG + 'g carbs 30-60 min before, if it\'s been 2-3h+ since your last meal.' +
-          '<h5>After</h5>' + '~' + f.after.carbsG + 'g carbs + ' + f.after.proteinG + 'g protein within 60 min.' +
+          '<h5>Antes</h5>' + f.before.minG + '–' + f.before.maxG + ' g de carbos 30–60 min antes, si pasaron más de 2–3 h desde tu última comida.' +
+          '<h5>Durante</h5>' + duringTxt +
+          '<h5>Después</h5>' + '~' + f.after.carbsG + ' g de carbos + ' + f.after.proteinG + ' g de proteína en la primera hora.' +
           recipeHtml +
           '<div class="tt-fueling-footer">' + escapeHtml(f.footer) + '</div>' +
         '</div></details>'
       );
     }).join('');
+  }
+  async function rhythmSessionsToday() {
+    const secret = getSecret();
+    if (!secret) return [];
+    const d = DayLib.parseDateKey(DayLib.effectiveDateKey());
+    const name = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][d.getDay()];
+    const r = await fetch('/api/sync-state?resource=weekly-rhythm', { headers: { 'x-dashboard-secret': secret } });
+    const j = await r.json();
+    const list = (j && j.ok && j.rhythm && j.rhythm[name]) || [];
+    return list.filter((x) => x.discipline === 'run' || x.discipline === 'bike' || x.discipline === 'swim').map((x) => ({
+      discipline: x.discipline,
+      kind: x.kind === 'brick' ? 'brick' : x.kind,
+      estMinutes: x.discipline === 'run' ? Math.round((x.km || 5) * 6.1) : x.discipline === 'bike' ? Math.round((x.km || 20) * 2.5) : 50,
+    }));
   }
   async function renderTodayFueling() {
     const el = $$('ttFueling');
@@ -10122,7 +10138,8 @@ img, video, canvas, svg { max-width: 100%; }
       const isCurrentWeek = !!(stored && stored.weekStart === thisWeekMondayKey() && stored.plan);
       const plan = isCurrentWeek ? stored.plan : null;
       const todayLayoutEntry = (plan && Array.isArray(plan.layout)) ? (plan.layout.find((d) => d.dateKey === DayLib.effectiveDateKey()) || null) : null;
-      const sessions = (todayLayoutEntry && Array.isArray(todayLayoutEntry.sessions)) ? todayLayoutEntry.sessions.filter((s) => s.discipline !== 'strength') : [];
+      let sessions = (todayLayoutEntry && Array.isArray(todayLayoutEntry.sessions)) ? todayLayoutEntry.sessions.filter((s) => s.discipline !== 'strength') : [];
+      if (!sessions.length) sessions = await rhythmSessionsToday();
       if (!sessions.length) { el.innerHTML = ''; return; }
       const settings = await fetchFuelingSettings();
       el.innerHTML = renderFuelingHtml(sessions, settings);
