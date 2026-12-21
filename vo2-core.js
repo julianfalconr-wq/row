@@ -87,4 +87,38 @@
   };
   V.icons = function () { if (window.lucide && lucide.createIcons) lucide.createIcons(); };
   V.whenReady = function (fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); };
+
+  // ---- Google Calendar (mismos tokens que usa main.html: google_tokens_v1) ----
+  var GK = 'google_tokens_v1', GCD = 'google_refresh_cooldown_until';
+  function gtok() { try { return JSON.parse(localStorage.getItem(GK)); } catch (e) { return null; } }
+  V.calConnected = function () { var t = gtok(); return !!(t && t.access); };
+  async function grefresh(t) {
+    if (!t || !t.refresh || Date.now() < (Number(localStorage.getItem(GCD)) || 0)) return null;
+    try {
+      var r = await fetch('/api/google-callback?action=refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: t.refresh }) });
+      var j = await r.json();
+      if (j.access_token) { var n = { access: j.access_token, refresh: t.refresh, expires: Date.now() + (j.expires_in || 3500) * 1000 }; localStorage.setItem(GK, JSON.stringify(n)); return n; }
+    } catch (e) {}
+    try { localStorage.setItem(GCD, String(Date.now() + 1200000)); } catch (e) {}
+    return null;
+  }
+  // Eventos de un día (YYYY-MM-DD, hora CDMX). Devuelve null si no hay conexión; [] si no hay eventos.
+  V.calEvents = async function (dateKey) {
+    var t = gtok(); if (!t || !t.access) return null;
+    if (t.expires && Date.now() > t.expires - 60000) { var n = await grefresh(t); if (n) t = n; }
+    // CDMX = UTC-6 todo el año (sin horario de verano)
+    var min = dateKey + 'T00:00:00-06:00', max = dateKey + 'T23:59:59-06:00';
+    async function call(tt) { return fetch('/api/google-callback?action=list&timeMin=' + encodeURIComponent(min) + '&timeMax=' + encodeURIComponent(max), { headers: { Authorization: 'Bearer ' + tt.access } }); }
+    try {
+      var r = await call(t);
+      if (r.status === 401) { var n2 = await grefresh(t); if (!n2) return null; r = await call(n2); }
+      if (!r.ok) return null;
+      var j = await r.json();
+      return (j.items || j.events || []).filter(function (e) { return e.status !== 'cancelled'; }).map(function (e) {
+        var s = e.start || {}, en = e.end || {};
+        return { id: e.id, title: e.summary || '(sin título)', allDay: !!s.date, start: s.dateTime || s.date, end: en.dateTime || en.date };
+      });
+    } catch (e) { return null; }
+  };
+  V.hhmm = function (iso) { return new Date(iso).toLocaleTimeString('es-MX', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }); };
 })();
