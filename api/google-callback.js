@@ -182,7 +182,7 @@ async function handleOAuthCallback(req, res) {
       google_refresh: refresh,
       google_expires: String(Date.now() + expiresIn * 1000),
     }).toString();
-    res.writeHead(302, { Location: '/main.html#' + hash });
+    res.writeHead(302, { Location: '/hoy.html#' + hash });
     res.end();
   } catch (e) {
     res.status(500).send('Unexpected: ' + (e.message || String(e)));
