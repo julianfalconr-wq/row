@@ -6307,6 +6307,7 @@ document.addEventListener('DOMContentLoaded', function () {
       categoryWeights: {},
       chatEnabled: $('gsChatEnabled').checked,
     };
+    try { const pv = window.DayLib && window.DayLib.loadProfile().vacation; if (pv) settings.vacation = pv; } catch (e) {}
     Object.keys(gsWeightIds).forEach((k) => { settings.categoryWeights[k] = Number($(gsWeightIds[k]).value) || 0; });
     const btn = $('generalSettingsSaveBtn');
     btn.disabled = true;
