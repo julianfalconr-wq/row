@@ -29,6 +29,7 @@
 <script src="sync.js" defer></script>
 <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
 <script src="topbar.js" defer></script>
+<script src="vo2-es.js" defer></script>
 <script src="cronometer-lib.js" defer></script>
 <!-- Not deferred, on purpose (matches gym.html's daylib.js tag
      exactly, and for the same reason): this page's Goals script
@@ -1401,6 +1402,11 @@ body {
 </style>
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
 <link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
+<style>
+html.ajustes-only .page > :not(.dash-header):not(.modal-bg){display:none!important}
+html.ajustes-only .dash-header-gear{display:none!important}
+</style>
+<script>try{if(location.hash==='#ajustes')document.documentElement.classList.add('ajustes-only');}catch(e){}</script>
 </head>
 <body>
 <div class="page">
@@ -6280,7 +6286,10 @@ document.addEventListener('DOMContentLoaded', function () {
   const __openedAjustes = location.hash === '#ajustes';
   function __closeAjustes() { $('generalSettingsModalBg').classList.remove('show'); if (__openedAjustes) location.href = 'hoy.html'; }
   $('generalSettingsCloseBtn').addEventListener('click', __closeAjustes);
-  if (__openedAjustes) setTimeout(openGeneralSettings, 400);
+  if (__openedAjustes) {
+    setTimeout(function () { var t = document.querySelector('.dash-title'); if (t) t.textContent = 'Ajustes'; var e = $('dashEyebrow'); if (e) e.textContent = 'Configuración'; }, 300);
+    setTimeout(openGeneralSettings, 400);
+  }
   $('generalSettingsModalBg').addEventListener('click', (e) => { if (e.target.id === 'generalSettingsModalBg') __closeAjustes(); });
   // window.RowLock (lock.js) is defined at that script's top level,
   // which — being a blocking script at the very top of <head> — always

@@ -5,6 +5,12 @@
   'use strict';
   if (window.__vo2Es) return; window.__vo2Es = true;
   var D = {
+    /* ---- Hábitos (nombres y etiquetas) ---- */
+    '+80% sleep': '+80 % de sueño', 'whoop sleep % >= 80': 'Sueño WHOOP ≥ 80 %', 'brush teeth': 'Cepillarme los dientes',
+    '+3l water': '+3 L de agua', '5k steps': '5 mil pasos', 'walks': 'Caminatas', 'stretching': 'Estiramientos',
+    'meditate': 'Meditar', 'walk the dog': 'Pasear al perro', 'no phone 30 min': 'Sin celular 30 min',
+    'streak': 'Racha', 'best streak': 'Mejor racha', 'build': 'Construir', 'quit': 'Dejar', 'split': 'Rotación',
+    'pull-ups · starting point': 'Dominadas · punto de partida',
     /* ---- Agua / dolor ---- */
     'water coach': 'Control de agua', 'water': 'Agua', 'yesterday': 'Ayer', 'healthy zone': 'zona saludable',
     'start the day — first one in.': 'Empieza el día: la primera ya.', 'why this target?': '¿Por qué esta meta?',
@@ -140,6 +146,18 @@
   };
   /* textos largos: se reconocen por el inicio */
   (function () { var N = {}; Object.keys(D).forEach(function (k) { N[k.replace(/\s+/g, ' ').replace(/\.$/, '')] = D[k]; }); D = N; })();
+  var LONG_AJ = [
+    [/^Turns off the chat button/, 'Apaga el botón de chat en toda la app y deja de llamar al asistente de IA: sirve para no gastar en la API sin perder lo que ya le pediste recordar ni las otras funciones de IA (Plan my day, objetivos semanales, sesión de hoy, escanear comida con IA). Todo lo demás sigue funcionando normal.'],
+    [/^Sets the wake\/sleep window/, 'Define la ventana de despertar y dormir del anillo de "tiempo despierto" en Hoy. No afecta la Puntuación de hoy, Hábitos, Entreno, Cronometer, Calendario ni el Daily Stack: esos usan la hora de "El día termina a las" de arriba.'],
+    [/^Each day can have its own wake/, 'Cada día puede tener su propia ventana de despertar y dormir (por ejemplo, desvelarte más en fin de semana). Si la hora de dormir es antes que la de despertar (como 1:00 a.m.), cuenta como "después de medianoche".'],
+    [/^How many minutes you can train each day/, 'Cuántos minutos puedes entrenar cada día y qué disciplinas se pueden (por ejemplo, sin alberca ese día). Lo usan la sesión de hoy y los objetivos semanales para no recomendar algo que no cabe. Deja los minutos en blanco si no hay límite. Los cambios se guardan solos.'],
+    [/^A fixed weekly pattern you define once/, 'Un patrón semanal fijo que defines una vez: qué disciplina y tipo de sesión toca cada día (por ejemplo, martes: correr fácil, sábado: correr largo). La sesión de hoy y la página Plan lo siguen. Deja un día vacío para no fijarlo. Los cambios se guardan solos.'],
+    [/^Carb\/fluid\/gel guidance/, 'Guía de carbohidratos y líquidos para sesiones de 60+ minutos, calculada en código (sin IA). Es solo una estimación de referencia, no consejo médico. Los cambios se guardan solos.'],
+    [/^The manual habit list and each habit/, 'La lista de hábitos manuales y los puntos de cada uno (nivel 2 de la puntuación diaria) se manejan en su propia pantalla.'],
+    [/^Logged in Training/, 'Se registran en Entreno → Actividades. Apaga "Recomendable" en lo que deba quedar solo como registro (por ejemplo, voleibol): los objetivos y la sesión de hoy solo sugieren tipos recomendables.'],
+    [/^Set via the chat/, 'Se crean desde el chat ("no correr esta semana", etc.) y las respetan los objetivos, la sesión de hoy y el plan. Termina una antes de tiempo aquí si ya no aplica.'],
+    [/^A casual PIN, not real security/, 'Un PIN casual, no seguridad real: solo basta para que nadie vea tu app en un teléfono desbloqueado.']
+  ];
   var LONG = [
     [/^A holistic recap of your last 7 days/i, 'Un resumen integral de tus últimos 7 días: puntuación, hábitos, peso, nutrición, WHOOP, fuerza, actividades y finanzas si están sincronizadas. Lo que salió bien y lo que no, con tus números reales de la semana.'],
     [/^Looks for real correlations/i, 'Busca correlaciones reales entre todo lo anterior (puntuación, hábitos, peso, nutrición, WHOOP, fuerza y actividades) con tus propios datos del rango elegido. Algo que ninguna app por separado, como Cronometer o WHOOP, podría ver.'],
@@ -147,6 +165,24 @@
     [/^Set your min\/max range/i, 'Define el rango mínimo/máximo y el peso en puntos de cada métrica. Los pesos deben sumar 100. También puedes añadir tus propios nutrientes: vincúlalos a una columna de tu CSV con cualquier texto que aparezca en ella.'],
     [/^⚠️ AI estimate from a photo/i, '⚠️ Estimación de IA a partir de una foto: puede tener errores grandes, sobre todo en micros como yodo, manganeso u omega-3. No se suma a tus totales de Cronometer de arriba; es un registro aparte.']
   ];
+  Object.assign(D, {
+    'general settings': 'Ajustes', 'user profile': 'Perfil', 'day ends at': 'El día termina a las', 'timezone': 'Zona horaria',
+    'auto-detect': 'Detectar automáticamente', 'chat': 'Chat', 'chat enabled': 'Chat activado', 'schedule': 'Horario',
+    'set wake/sleep times per day ▾': 'Definir despertar y dormir por día ▾', 'set wake/sleep times per day ▴': 'Definir despertar y dormir por día ▴',
+    'mon': 'Lun', 'tue': 'Mar', 'wed': 'Mié', 'thu': 'Jue', 'fri': 'Vie', 'sat': 'Sáb', 'sun': 'Dom',
+    'training availability': 'Disponibilidad para entrenar', 'set weekly availability ▾': 'Definir disponibilidad semanal ▾', 'set weekly availability ▴': 'Definir disponibilidad semanal ▴',
+    'clear override': 'Quitar cambio de hoy', 'preferred long-session day': 'Día preferido para la sesión larga', 'no preference': 'Sin preferencia',
+    'monday': 'Lunes', 'tuesday': 'Martes', 'wednesday': 'Miércoles', 'thursday': 'Jueves', 'friday': 'Viernes', 'saturday': 'Sábado', 'sunday': 'Domingo',
+    'weekly rhythm': 'Ritmo semanal', 'set weekly rhythm ▾': 'Definir ritmo semanal ▾', 'set weekly rhythm ▴': 'Definir ritmo semanal ▴',
+    'next weeks preview ▾': 'Vista previa de las próximas semanas ▾', 'next weeks preview ▴': 'Vista previa de las próximas semanas ▴',
+    'fueling': 'Combustible', 'set fueling rules ▾': 'Definir reglas de combustible ▾', 'set fueling rules ▴': 'Definir reglas de combustible ▴',
+    'category weights (daily score)': 'Peso de cada categoría (puntuación diaria)', 'habits': 'Hábitos', 'training': 'Entreno', 'nutrition': 'Nutrición',
+    'daily stack': 'Daily Stack', 'sums to 100': 'Suma 100', 'habits & points': 'Hábitos y puntos', 'manage habits →': 'Administrar hábitos →',
+    'activity types': 'Tipos de actividad', 'loading…': 'Cargando…', '+ add activity type': '+ Añadir tipo de actividad',
+    'active training restrictions': 'Restricciones de entreno activas', 'no active restrictions': 'No hay restricciones activas', 'end early': 'Terminar',
+    'app lock': 'Bloqueo de la app', 'change pin': 'Cambiar PIN', 'saved ✓': 'Guardado ✓'
+  });
+  LONG_AJ.forEach(function (x) { LONG.push(x); });
   var MONTH = { morning: 'la mañana', evening: 'la noche', midday: 'el mediodía', lunch: 'la comida', anytime: 'cualquier hora' };
   var P = [
     [/^(BOTTLES|GLASSES|OZ|ML) DRANK (.+)$/i, function (m) { var u = {bottles:'BOTELLAS',glasses:'VASOS',oz:'OZ',ml:'ML'}[m[1].toLowerCase()]; var d = m[2].toUpperCase(); d = d === 'TODAY' ? 'HOY' : d === 'YESTERDAY' ? 'AYER' : d; return u + ' TOMADAS ' + d; }],
@@ -173,6 +209,19 @@
     [/^(\d+) of (\d+) days scored · (\d+) with nothing logged$/i, function (m) { return m[1] + ' de ' + m[2] + ' días puntuados · ' + m[3] + ' sin registros'; }],
     [/^([\d.,]+) of ([\d.,]+) km$/i, function (m) { return m[1] + ' de ' + m[2] + ' km'; }],
     [/^(TODAY · )?(SUN|MON|TUE|WED|THU|FRI|SAT), (JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC) (\d+)$/i, function (m) { var d = { sun: 'dom', mon: 'lun', tue: 'mar', wed: 'mié', thu: 'jue', fri: 'vie', sat: 'sáb' }, mo = { jan: 'ene', feb: 'feb', mar: 'mar', apr: 'abr', may: 'may', jun: 'jun', jul: 'jul', aug: 'ago', sep: 'sep', oct: 'oct', nov: 'nov', dec: 'dic' }; return (m[1] ? 'Hoy · ' : '') + d[m[2].toLowerCase()] + ', ' + m[4] + ' ' + mo[m[3].toLowerCase()]; }],
+    [/^(Build|Quit) · .+ pts(?: · .+)*$/i, function (m) {
+      return m[0].split(' · ').map(function (x) {
+        var r;
+        if (/^build$/i.test(x)) return 'Construir'; if (/^quit$/i.test(x)) return 'Dejar'; if (/^daily$/i.test(x)) return 'Diario';
+        if ((r = x.match(/^(\d+)x\/week$/i))) return r[1] + 'x/sem';
+        if ((r = x.match(/^Goal (\d+) times?$/i))) return 'Meta ' + r[1] + (r[1] === '1' ? ' vez' : ' veces');
+        if ((r = x.match(/^Goal (\d+)$/i))) return 'Meta ' + r[1];
+        if (/^Zero tolerance$/i.test(x)) return 'Tolerancia cero';
+        if ((r = x.match(/^Cap (\d+)\/wk$/i))) return 'Tope ' + r[1] + '/sem';
+        if (/^Auto: WHOOP Sleep %$/i.test(x)) return 'Auto: % de sueño WHOOP';
+        return x;
+      }).join(' · ');
+    }],
     [/^(\d+) \/ (\d+)$/i, null]
   ];
   P.pop();
