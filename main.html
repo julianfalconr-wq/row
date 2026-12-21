@@ -6277,8 +6277,11 @@ document.addEventListener('DOMContentLoaded', function () {
     body.hidden = !body.hidden;
     $('gsScheduleToggleBtn').textContent = 'Set wake/sleep times per day ' + (body.hidden ? '▾' : '▴');
   });
-  $('generalSettingsCloseBtn').addEventListener('click', () => $('generalSettingsModalBg').classList.remove('show'));
-  $('generalSettingsModalBg').addEventListener('click', (e) => { if (e.target.id === 'generalSettingsModalBg') $('generalSettingsModalBg').classList.remove('show'); });
+  const __openedAjustes = location.hash === '#ajustes';
+  function __closeAjustes() { $('generalSettingsModalBg').classList.remove('show'); if (__openedAjustes) location.href = 'hoy.html'; }
+  $('generalSettingsCloseBtn').addEventListener('click', __closeAjustes);
+  if (__openedAjustes) setTimeout(openGeneralSettings, 400);
+  $('generalSettingsModalBg').addEventListener('click', (e) => { if (e.target.id === 'generalSettingsModalBg') __closeAjustes(); });
   // window.RowLock (lock.js) is defined at that script's top level,
   // which — being a blocking script at the very top of <head> — always
   // runs before this page's own DOMContentLoaded handler, so it's

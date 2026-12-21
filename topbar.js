@@ -606,6 +606,9 @@ body {
   <a href="finance.html" class="topbar-icon-btn" id="topbarFinance" aria-label="Finance">
     <i data-lucide="wallet" class="topbar-icon"></i>
   </a>
+  <a href="main.html#ajustes" class="topbar-icon-btn" id="topbarSettings" aria-label="Ajustes">
+    <i data-lucide="settings" class="topbar-icon"></i>
+  </a>
 </header>`;
 
   const bottombarHtml = `
@@ -633,6 +636,9 @@ body {
   </a>
   <a href="trends.html" class="bottombar-tab desk-only" data-page="trends">
     <i data-lucide="trending-up" class="bottombar-tab-icon"></i><span>Tendencias</span>
+  </a>
+  <a href="main.html#ajustes" class="bottombar-tab desk-only" data-page="main">
+    <i data-lucide="settings" class="bottombar-tab-icon"></i><span>Ajustes</span>
   </a>
 </nav>`;
 
