@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
 <link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
 <style>
-  body{margin:0;background:#08080a;display:flex;justify-content:center;padding:18px 14px}
+  body{margin:0;background:#08080a;display:flex;justify-content:center;align-items:flex-start;padding:18px 14px;min-height:100vh}
   .w{width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
   .wc{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:22px;padding:16px 18px}
   .wk{font:700 11px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:8px}
@@ -83,6 +83,8 @@
     }).catch(function () { $('wag').textContent = 'Agenda no disponible.'; });
   }
   $('wr').onclick = function (e) { e.preventDefault(); location.reload(); };
+  function fit() { var z = Math.max(1, Math.min(2.4, Math.min((innerWidth - 28) / 380, innerHeight / 560))); document.querySelector('.w').style.zoom = z; }
+  fit(); window.addEventListener('resize', fit);
   V.whenReady(load);
   setInterval(function () { if (!document.hidden) load(); }, 600000);
 })();
