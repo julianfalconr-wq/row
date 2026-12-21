@@ -67,7 +67,7 @@
   function ctxFor(d) {
     if (ctxCache[d]) return ctxCache[d];
     var idx = ORDER.indexOf(d), prev = idx > 0 ? ORDER[idx - 1] : null;
-    var ctx = { weekday: d, padelIntense: d === 'tuesday' };
+    var ctx = { weekday: d, padelIntense: d === 'tuesday' && ((rh.tuesday || []).some(function (x) { return /p[aá]del/i.test(x.note || ''); })) };
     var jobs = [];
     if (d === today) {
       jobs.push(V.whoopDays(3).then(function (ds) { var t = (ds || []).filter(function (x) { return x.date === V.dayKey() && x.rec != null; })[0]; if (t) { ctx.rec = t.rec; ctx.sleepH = t.sleepH; } }).catch(function () {}));
