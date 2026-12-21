@@ -196,10 +196,6 @@
   var DAYES = { mon: 'lunes', tue: 'martes', wed: 'miércoles', thu: 'jueves', fri: 'viernes', sat: 'sábado', sun: 'domingo', monday: 'lunes', tuesday: 'martes', wednesday: 'miércoles', thursday: 'jueves', friday: 'viernes', saturday: 'sábado', sunday: 'domingo' };
   var DISC = { run: 'Correr', bike: 'Bici', swim: 'Nado', strength: 'Fuerza' };
   var KIND = { easy: 'Fácil', interval: 'Intervalos', long: 'Largo', brick: 'Brick', technique: 'Técnica', pace: 'Ritmo', recovery: 'Recuperación', 'full body': 'Full Body', fullbody: 'Full Body', rest: 'Descanso' };
-  P.push([/^(Run|Bike|Swim|Strength) · (.+)$/i, function (m) { var k = m[2].toLowerCase(); return DISC[m[1].toLowerCase()] + ' · ' + (KIND[k] || m[2]); }]);
-  P.push([/^⚠ Hard session \(interval\/long\) back-to-back with (\w+)$/i, function (m) { return '⚠ Sesión dura (intervalos/largo) pegada con ' + (DAYES[m[1].toLowerCase()] || m[1]); }]);
-  P.push([/^Long run cap: (.+) default, no date overrides$/i, function (m) { return 'Tope de carrera larga: ' + m[1] + ' por defecto, sin cambios por fechas'; }]);
-  P.push([/^(?:Run|Bike|Swim|Strength) \d+ sessions?.*$/i, function (m) { return m[0].replace(/\bRun\b/g, 'Correr').replace(/\bBike\b/g, 'Bici').replace(/\bSwim\b/g, 'Nado').replace(/\bStrength\b/g, 'Fuerza').replace(/\bsessions\b/g, 'sesiones').replace(/\bsession\b/g, 'sesión').replace(/\bFullbody\b/gi, 'Full Body'); }]);
   LONG_AJ.forEach(function (x) { LONG.push(x); });
   var MONTH = { morning: 'la mañana', evening: 'la noche', midday: 'el mediodía', lunch: 'la comida', anytime: 'cualquier hora' };
   var P = [
@@ -243,6 +239,10 @@
     [/^(\d+) \/ (\d+)$/i, null]
   ];
   P.pop();
+  P.push([/^(Run|Bike|Swim|Strength) · (.+)$/i, function (m) { var k = m[2].toLowerCase(); return DISC[m[1].toLowerCase()] + ' · ' + (KIND[k] || m[2]); }]);
+  P.push([/^⚠ Hard session \(interval\/long\) back-to-back with (\w+)$/i, function (m) { return '⚠ Sesión dura (intervalos/largo) pegada con ' + (DAYES[m[1].toLowerCase()] || m[1]); }]);
+  P.push([/^Long run cap: (.+) default, no date overrides$/i, function (m) { return 'Tope de carrera larga: ' + m[1] + ' por defecto, sin cambios por fechas'; }]);
+  P.push([/^(?:Run|Bike|Swim|Strength) \d+ sessions?.*$/i, function (m) { return m[0].replace(/\bRun\b/g, 'Correr').replace(/\bBike\b/g, 'Bici').replace(/\bSwim\b/g, 'Nado').replace(/\bStrength\b/g, 'Fuerza').replace(/\bsessions\b/g, 'sesiones').replace(/\bsession\b/g, 'sesión').replace(/\bFullbody\b/gi, 'Full Body'); }]);
   function tr(s) {
     var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), core = m[2];
     if (!core || !/[A-Za-z]{2}/.test(core)) return s;
