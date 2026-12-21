@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="lock.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
+<title>Row · Widget</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="row-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="daylib.js"></script>
+<script src="sync.js" defer></script>
+<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
+<script src="vo2-core.js"></script>
+<link rel="stylesheet" href="vo2-pages.css">
+<link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
+<link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
+<style>
+  body{margin:0;background:#08080a;display:flex;justify-content:center;padding:18px 14px}
+  .w{width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+  .wc{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:22px;padding:16px 18px}
+  .wk{font:700 11px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:8px}
+  .wrace{display:flex;justify-content:space-between;align-items:flex-end}
+  .wrace b{font:900 54px/1 Inter,sans-serif;letter-spacing:-.04em;color:#F2C94C}
+  .wrace span{font:600 13px Inter,sans-serif;color:rgba(255,255,255,.65);text-align:right}
+  .wrow{display:flex;align-items:center;gap:16px}
+  .wst{display:flex;gap:18px;font:600 12px Inter,sans-serif;color:rgba(255,255,255,.55)}
+  .wst b{display:block;font:800 22px Inter,sans-serif;color:#fff}
+  .wit{display:flex;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.08);font:500 14px Inter,sans-serif}
+  .wit:first-of-type{border-top:0}.wit b{color:#F2C94C;min-width:74px;font-variant-numeric:tabular-nums}
+  .wm{font:500 13px Inter,sans-serif;color:rgba(255,255,255,.55)}
+  .wh{display:flex;justify-content:space-between;font:600 12px Inter,sans-serif;color:rgba(255,255,255,.45);padding:0 4px}
+  .wh a{color:#F2C94C;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="wh"><span id="wd">—</span><a href="#" id="wr">Actualizar</a></div>
+  <div class="wc"><div class="wk">Ixtapa · Sprint</div><div class="wrace"><b id="wdays">—</b><span id="wdate">días para<br>la carrera</span></div></div>
+  <div class="wc"><div class="wk">Recuperación WHOOP</div><div id="wrec" class="wm">Cargando…</div></div>
+  <div class="wc"><div class="wk">Hoy toca</div><div id="wses" class="wm">Cargando…</div></div>
+  <div class="wc"><div class="wk">Agenda</div><div id="wag" class="wm">Cargando…</div></div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var todayKey = V.dayKey();
+  function paintStatic() {
+    $('wd').textContent = V.DAYS_ES[V.todayIdx()] + ' ' + new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
+    $('wdays').textContent = V.daysToRace();
+    $('wdate').innerHTML = 'días para<br>' + V.esc(new Date(V.RACE.date + 'T12:00:00Z').toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' }));
+  }
+  function load() {
+    paintStatic();
+    V.whoopDays(3).then(function (days) {
+      var l = (days || []).filter(function (d) { return d.rec != null; })[0];
+      if (!l) { $('wrec').textContent = 'Aún no hay recuperación de hoy.'; return; }
+      var z = V.zone(l.rec), sl = (days.filter(function (d) { return d.sleepH != null; })[0]) || {};
+      $('wrec').innerHTML = '<div class="wrow">' + V.ring(l.rec, 92, z.c) + '<div><b style="font:700 17px Inter">' + z.t + '</b><div class="wst" style="margin-top:8px"><div><b>' + (l.hrv != null ? l.hrv : '—') + '</b>HRV ms</div><div><b>' + (sl.sleepH != null ? sl.sleepH : '—') + '</b>Sueño h</div></div></div></div>';
+    }).catch(function () { $('wrec').textContent = 'WHOOP no disponible.'; });
+    V.rhythm().then(function (rh) {
+      var items = rh ? (rh[V.DAYS[V.todayIdx()]] || []).filter(function (x) { return x.discipline !== 'rest'; }) : [];
+      $('wses').innerHTML = items.length ? items.map(function (it) {
+        var m = V.DISC[it.discipline] || ['Sesión'];
+        return '<div class="wit"><b>' + m[0] + '</b><span>' + V.esc([it.km ? it.km + ' km' : '', it.note || ''].filter(Boolean).join(' · ')) + '</span></div>';
+      }).join('') : 'Día de descanso.';
+    }).catch(function () { $('wses').textContent = 'Sin plan.'; });
+    V.calEvents(todayKey).then(function (evs) {
+      if (!evs) { $('wag').textContent = 'Google Calendar no conectado.'; return; }
+      var n = new Date(), nowM = +n.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Mexico_City' }).split(':')[0] * 60 + +n.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Mexico_City' }).split(':')[1];
+      var list = evs.filter(function (e) { if (e.allDay) return true; var h = V.hhmm(e.end).split(':'); return +h[0] * 60 + +h[1] >= nowM; }).slice(0, 4);
+      $('wag').innerHTML = list.length ? list.map(function (e) { return '<div class="wit"><b>' + (e.allDay ? 'Todo el día' : V.hhmm(e.start)) + '</b><span>' + V.esc(e.title) + '</span></div>'; }).join('') : 'Nada más por hoy.';
+    }).catch(function () { $('wag').textContent = 'Agenda no disponible.'; });
+  }
+  $('wr').onclick = function (e) { e.preventDefault(); location.reload(); };
+  V.whenReady(load);
+  setInterval(function () { if (!document.hidden) load(); }, 600000);
+})();
+</script>
+</body>
+</html>
