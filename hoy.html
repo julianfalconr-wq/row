@@ -30,6 +30,7 @@
     <section class="v-card v-c5"><h3>Notas del día</h3><div id="notes"></div></section>
     <section class="v-card v-c7"><h3>Tu semana</h3><div id="week"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c5"><h3>Tareas del día <small id="tasksCount" class="v-h3s"></small></h3><div id="tasks"></div></section>
+    <section class="v-card v-c12" id="vac"><h3>Modo vacaciones</h3><div id="vacBody"></div></section>
   </div>
 </div>
 <script>
@@ -168,6 +169,43 @@
     V.rhythm().then(paintSessions);
     Promise.all([V.rhythm(), V.garmin(V.mondayOf(todayKey), todayKey)]).then(function (r) { paintWeek(r[0], r[1]); });
   });
+
+  // ---- Modo vacaciones: ignora el horario de escuela entre dos fechas ----
+  (function () {
+    var box = $('vacBody'); if (!box) return;
+    function cur() { try { return (DayLib.loadProfile().vacation) || {}; } catch (e) { return {}; } }
+    function paint() {
+      var v = cur();
+      box.innerHTML = '<label style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><input type="checkbox" id="vOn"' + (v.on ? ' checked' : '') + '> Activar</label>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">' +
+        [['vFrom', 'Desde', 'date', v.from || todayKey], ['vTo', 'Hasta', 'date', v.to || ''], ['vWake', 'Despertar', 'time', v.wake || '08:00'], ['vSleep', 'Dormir', 'time', v.sleep || '23:30']].map(function (f) {
+          return '<label style="display:flex;flex-direction:column;gap:4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.55)">' + f[1] + '<input id="' + f[0] + '" type="' + f[2] + '" value="' + f[3] + '" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#fff;padding:8px 10px;font:600 14px Inter,sans-serif"></label>';
+        }).join('') + '<button id="vSave" style="background:#D8B54A;color:#111;border:0;border-radius:999px;padding:10px 18px;font:700 13px Inter,sans-serif;cursor:pointer">Guardar</button><span id="vMsg" style="font-size:12px;color:rgba(255,255,255,.6)"></span></div>' +
+        '<p style="font-size:12px;color:rgba(255,255,255,.5);margin:12px 0 0">Durante estas fechas el resumen y el plan usan estas horas en lugar de tu horario de escuela.</p>';
+      $('vSave').onclick = save;
+    }
+    async function save() {
+      var v = { on: $('vOn').checked, from: $('vFrom').value, to: $('vTo').value, wake: $('vWake').value || '08:00', sleep: $('vSleep').value || '23:30' };
+      var s = V.secret(), msg = $('vMsg');
+      if (!s) { msg.textContent = 'Falta el secret de Row en este navegador.'; return; }
+      if (v.on && (!v.from || !v.to)) { msg.textContent = 'Pon las fechas.'; return; }
+      try {
+        var r = await fetch('/api/sync-state?resource=general-settings&secret=' + encodeURIComponent(s), { headers: { 'x-dashboard-secret': s } });
+        var j = await r.json(), settings = Object.assign({}, (j && j.settings) || DayLib.loadProfile());
+        settings.vacation = v;
+        var w = await fetch('/api/sync-state?resource=general-settings&secret=' + encodeURIComponent(s), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ resource: 'general-settings', settings: settings }) });
+        var wj = await w.json(); if (!w.ok || !wj.ok) throw new Error(wj.error || 'error');
+        DayLib.saveProfile(Object.assign({}, DayLib.loadProfile(), { vacation: v }));
+        msg.textContent = 'Guardado ✓';
+      } catch (e) { msg.textContent = 'No se pudo guardar: ' + (e.message || e); }
+    }
+    paint();
+    // trae lo guardado en el servidor
+    var s = V.secret();
+    if (s) fetch('/api/sync-state?resource=general-settings', { headers: { 'x-dashboard-secret': s } }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.settings && j.settings.vacation) { DayLib.saveProfile(Object.assign({}, DayLib.loadProfile(), { vacation: j.settings.vacation })); paint(); }
+    }).catch(function () {});
+  })();
 })();
 </script>
 </body>
