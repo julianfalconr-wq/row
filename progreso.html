@@ -24,6 +24,7 @@
   <div class="v-head"><div><div class="v-eyebrow" id="eyebrow">AsTri Ixtapa-Zihuatanejo</div><h1 class="v-title">Progreso</h1></div></div>
   <div class="v-grid">
     <section class="v-card v-c12"><div class="v-sum" id="sum"></div></section>
+    <section class="v-card v-c12"><h3>Temporada · de hoy a Ixtapa</h3><div id="season"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c12"><h3>Marcas</h3><div id="marks"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c12"><h3>Volumen · últimas 4 semanas vs 4 anteriores</h3><div id="vol"><div class="v-empty">Cargando…</div></div></section>
   </div>
@@ -62,6 +63,30 @@
     } else out.push(row(COL.bike, 'Bici · vatios por lpm', '—', ivOk ? 'Intervals.icu conectado, sin rodadas de 20+ min con pulso.' : 'Intervals.icu sin conectar.', 'none'));
     $('marks').innerHTML = out.join('');
   }
+  function paintSeason(acts, to) {
+    var START = '2026-12-21', RACE = V.RACE.date;
+    var dd = function (a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); };
+    var active = {}, kinds = {};
+    acts.forEach(function (a) { var k = (a.startLocal || '').slice(0, 10); if (k >= START && V.discOf(a) !== 'rest') { active[k] = 1; } });
+    var total = dd(START, RACE) + 1, passed = Math.max(0, dd(START, to) + 1), weeks = Math.ceil(total / 7), wk = Math.min(weeks, Math.floor(dd(START, to) / 7) + 1);
+    var nAct = Object.keys(active).length, cols = '';
+    for (var w = 0; w < weeks; w++) {
+      var c = '';
+      for (var d = 0; d < 7; d++) {
+        var k = V.addDays(START, w * 7 + d);
+        if (k > RACE) { c += '<i style="aspect-ratio:1"></i>'; continue; }
+        var bg, bd = '';
+        if (k === RACE) { bg = '#5BC8F5'; }
+        else if (k > to) { bg = 'rgba(255,255,255,.06)'; }
+        else if (active[k]) { bg = '#F2C94C'; }
+        else { bg = 'rgba(255,255,255,.22)'; }
+        if (k === to) bd = 'box-shadow:0 0 0 2px #fff;';
+        c += '<i style="aspect-ratio:1;border-radius:3px;background:' + bg + ';' + bd + '"></i>';
+      }
+      cols += '<div style="display:grid;gap:3px;align-content:start">' + c + '</div>';
+    }
+    $('season').innerHTML = '<div style="font:700 17px var(--font);margin-bottom:4px">Semana ' + wk + ' de ' + weeks + '</div><div class="v-muted" style="margin-bottom:12px">' + nAct + ' de ' + passed + ' días con entreno desde el 21 dic. Cada columna es una semana, de lunes a domingo.</div><div style="display:grid;grid-template-columns:repeat(' + weeks + ',1fr);gap:3px">' + cols + '</div><div class="v-legend" style="margin-top:12px"><span><i style="background:#F2C94C"></i>Entrenaste</span><span><i style="background:rgba(255,255,255,.22)"></i>Sin registro</span><span><i style="background:rgba(255,255,255,.06)"></i>Por venir</span><span><i style="background:#5BC8F5"></i>Carrera</span></div>';
+  }
   function paintVol(acts, to) {
     var cut1 = V.addDays(to, -27), cut0 = V.addDays(to, -55), cur = {}, prev = {};
     acts.forEach(function (a) {
@@ -78,14 +103,15 @@
   V.whenReady(function () {
     var wk = Math.ceil(V.daysToRace() / 7);
     $('sum').innerHTML = '<div><b>' + V.daysToRace() + '</b><span>Días a la carrera</span></div><div><b>' + wk + '</b><span>Semanas</span></div><div><b>' + V.RACE.date.slice(8) + '/' + V.RACE.date.slice(5, 7) + '</b><span>Fecha</span></div>';
-    if (!V.secret()) { $('marks').innerHTML = '<div class="v-empty">Conecta este dispositivo en Ajustes para ver tus marcas.</div>'; $('vol').innerHTML = ''; return; }
+    if (!V.secret()) { $('marks').innerHTML = '<div class="v-empty">Conecta este dispositivo en cronometer.html para ver tus marcas.</div>'; $('vol').innerHTML = ''; $('season').innerHTML = ''; return; }
     var to = V.dayKey(), from = V.addDays(to, -83), h = { 'x-dashboard-secret': V.secret() };
     var ivP = fetch('/api/sync-state?resource=intervals-rides&from=' + V.addDays(to, -83) + '&to=' + to, { headers: h }).then(function (r) { return r.json(); }).catch(function () { return {}; });
     Promise.all([V.garmin(from, to), ivP]).then(function (r) {
       var acts = r[0] || [], iv = r[1] || {};
       paintMarks(acts, iv.rides || [], !!iv.ok);
       paintVol(acts, to);
-    }).catch(function () { $('marks').innerHTML = '<div class="v-empty">No pude cargar tus datos.</div>'; $('vol').innerHTML = ''; });
+      paintSeason(acts, to);
+    }).catch(function () { $('marks').innerHTML = '<div class="v-empty">No pude cargar tus datos.</div>'; $('vol').innerHTML = ''; $('season').innerHTML = ''; });
   });
 })();
 </script>
