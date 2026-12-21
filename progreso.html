@@ -48,11 +48,11 @@
       var t5 = best.p * 5, gap = t5 - GOAL5K;
       out.push(row(COL.run, '5K · mejor ritmo en 12 sem', mmss(t5), gap <= 0 ? 'Meta <18:30 cumplida' : 'A ' + mmss(gap) + ' de la meta <18:30 (extrapolado de carreras de ' + (best.a.distanceMeters / 1000).toFixed(1) + ' km)', gap <= 0 ? 'ok' : 'warn'));
     } else out.push(row(COL.run, '5K · meta <18:30', '—', 'Sin carreras de 5 km o más en 12 semanas. Kardias 5K: 28 feb.', 'none'));
-    var sw = acts.filter(function (a) { return V.discOf(a) === 'swim' && a.distanceMeters >= 400 && a.durationMin > 0; });
-    if (sw.length) {
-      var bs = sw.reduce(function (m, a) { var p = a.durationMin * 60 / (a.distanceMeters / 100); return !m || p < m ? p : m; }, 0);
-      out.push(row(COL.swim, 'Nado · mejor ritmo por 100 m', mmss(bs), 'Sesiones de 400 m o más. El test de 400 m cada 4 semanas aún no está agendado.', 'warn'));
-    } else out.push(row(COL.swim, 'Nado · test de 400 m', '—', 'Sin sesión de 400 m o más. Falta hacer el primer test.', 'none'));
+    var tests = acts.filter(function (a) { return V.discOf(a) === 'swim' && a.durationMin > 0 && ((a.distanceMeters >= 375 && a.distanceMeters <= 450) || /400/.test(a.name || '')); }).sort(function (x, y) { return (y.startLocal || '').localeCompare(x.startLocal || ''); });
+    if (tests.length) {
+      var t = tests[0], sec = t.durationMin * 60;
+      out.push(row(COL.swim, 'Nado · último test de 400 m', mmss(sec / (t.distanceMeters / 400)), (t.startLocal || '').slice(0, 10) + (tests.length > 1 ? '. Anterior: ' + mmss(tests[1].durationMin * 60 / (tests[1].distanceMeters / 400)) + '.' : '. Repite cada 4 semanas.'), 'ok'));
+    } else out.push(row(COL.swim, 'Nado · test de 400 m', '—', 'Sin test. Nada 400 m seguidos, sin patada ni descansos, y se registra solo.', 'none'));
     var d = daysTo(FTP_DAY);
     out.push(row(COL.bike, 'Bici · FTP', d > 0 ? 'en ' + d + ' d' : '—', d > 0 ? 'Test el 4 de ene. Hoy el valor de 150 W es provisional.' : 'Registra el resultado del test.', 'none'));
     var good = (rides || []).filter(function (x) { return x.watts && x.hr && x.minutes >= 20; });
