@@ -132,7 +132,7 @@
 
   function go() {
     var secret = (window.V && V.secret) ? V.secret() : '';
-    if (!secret) return empty('Abre Row una vez en Ajustes para conectar este dispositivo y aquí aparecerá tu resumen.');
+    if (!secret) return root.innerHTML = '<div class="rs-card"><div class="rs-empty">Conecta este dispositivo una vez: abre <a href="cronometer.html" style="color:#F2C94C">esta página</a> y pega la clave del dashboard. Después aquí aparecerá tu resumen.</div></div>' + NAV;
     fetch('/api/sync-state?resource=daily-summary', { headers: { 'x-dashboard-secret': secret }, cache: 'no-store' })
       .then(function (r) { return r.json().catch(function () { return null; }); })
       .then(function (j) {
