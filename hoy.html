@@ -213,7 +213,7 @@
     var box = $('agBody'); if (!box) return;
     function addDays(k, n) { var d = new Date(k + 'T12:00:00-06:00'); d.setDate(d.getDate() + n); return V.dayKey(d); }
     function col(title, evs) {
-      var rows = !evs ? '<div class="v-empty">Conecta Google Calendar (en Entreno o Ajustes) para ver tus eventos.</div>' : !evs.length ? '<div class="v-empty">Sin eventos.</div>' :
+      var rows = !evs ? '<div class="v-empty">Google Calendar no está conectado.</div><button class="gconn" style="margin-top:10px;background:#D8B54A;color:#111;border:0;border-radius:999px;padding:10px 18px;font:700 13px Inter,sans-serif;cursor:pointer">Conectar Google Calendar</button>' : !evs.length ? '<div class="v-empty">Sin eventos.</div>' :
         evs.map(function (e) { return '<div style="display:flex;gap:14px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08)"><b style="min-width:92px;color:#D8B54A;font-variant-numeric:tabular-nums">' + (e.allDay ? 'Todo el día' : V.hhmm(e.start) + '–' + V.hhmm(e.end)) + '</b><span>' + V.esc(e.title) + '</span></div>'; }).join('');
       return '<div style="flex:1;min-width:260px"><div style="font:700 12px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:6px">' + title + '</div>' + rows + '</div>';
     }
@@ -234,6 +234,7 @@
     Promise.all([V.calEvents(todayKey), V.calEvents(addDays(todayKey, 1))]).then(function (r) {
       box.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:24px"><div style="flex:1;min-width:260px">' + col('Hoy', r[0]).replace(/^<div[^>]*>/, '').replace(/<\/div>$/, '') + wk(todayKey, r[0]) + '</div><div style="flex:1;min-width:260px">' + col('Mañana', r[1]).replace(/^<div[^>]*>/, '').replace(/<\/div>$/, '') + wk(addDays(todayKey, 1), r[1]) + '</div></div>';
     });
+    box.addEventListener('click', function (e) { if (e.target.classList && e.target.classList.contains('gconn')) V.googleConnect(); });
     // manda UNA vez el refresh token de Google al servidor, para que el resumen diario lea el calendario
     try {
       var gt = JSON.parse(localStorage.getItem('google_tokens_v1') || 'null'), sec = V.secret();

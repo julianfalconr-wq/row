@@ -44,11 +44,24 @@
   };
 
   function tok() { try { var t = JSON.parse(localStorage.getItem('whoop_tokens_v1')); return t && t.access && (!t.expires || Date.now() < t.expires) ? t : null; } catch (e) { return null; } }
+  // Si el token de WHOOP venció, lo renueva con el refresh token (mismo flujo que el panel de Recuperación).
+  function rawTok() { try { return JSON.parse(localStorage.getItem('whoop_tokens_v1')); } catch (e) { return null; } }
+  async function whoopToken() {
+    var t = tok(); if (t) return t;
+    var r = rawTok();
+    if (!r || !r.refresh || Date.now() < (Number(localStorage.getItem('whoop_refresh_cooldown_until')) || 0)) return null;
+    try {
+      var res = await fetch('/api/whoop-refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: r.refresh }) });
+      var j = await res.json();
+      if (j.access_token) { var n = { access: j.access_token, refresh: j.refresh_token || r.refresh, expires: Date.now() + (j.expires_in || 3500) * 1000 }; localStorage.setItem('whoop_tokens_v1', JSON.stringify(n)); return n; }
+    } catch (e) {}
+    try { localStorage.setItem('whoop_refresh_cooldown_until', String(Date.now() + 1200000)); } catch (e) {}
+    return null;
+  }
   function wget(path, n, t) { return fetch('/api/whoop-data?path=' + encodeURIComponent(path) + '&limit=' + n, { headers: { Authorization: 'Bearer ' + t.access } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
-  V.whoopConnected = function () { return !!tok(); };
+  V.whoopConnected = function () { var r = rawTok(); return !!(r && r.access); };
   V.whoopDays = function (n) {
-    var t = tok(); if (!t) return Promise.resolve(null);
-    return Promise.all([wget('/recovery', n, t), wget('/activity/sleep', n, t)]).then(function (res) {
+    return whoopToken().then(function (t) { if (!t) return null; return Promise.all([wget('/recovery', n, t), wget('/activity/sleep', n, t)]).then(function (res) {
       var rec = (res[0] && res[0].records) || [], sl = (res[1] && res[1].records) || [], out = {};
       sl.forEach(function (s) {
         if (!s.score || s.nap) return;
@@ -61,7 +74,7 @@
         out[d] = out[d] || { date: d }; out[d].rec = Math.round(r.score.recovery_score); out[d].hrv = Math.round(r.score.hrv_rmssd_milli); out[d].rhr = Math.round(r.score.resting_heart_rate);
       });
       return Object.keys(out).sort().reverse().map(function (k) { return out[k]; });
-    });
+    }); });
   };
   V.zone = function (p) { return p == null ? null : p >= 67 ? { c: '#7BE0A8', t: 'Listo para entrenar' } : p >= 34 ? { c: '#F2C94C', t: 'Entrena con cabeza' } : { c: '#FF6B6B', t: 'Día de recuperar' }; };
 
@@ -121,4 +134,18 @@
     } catch (e) { return null; }
   };
   V.hhmm = function (iso) { return new Date(iso).toLocaleTimeString('es-MX', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }); };
+
+  // Hash de vuelta del OAuth de Google (api/google-callback redirige a /hoy.html#google_access=...)
+  try {
+    if (location.hash.indexOf('google_access') !== -1) {
+      var gh = new URLSearchParams(location.hash.slice(1)), ga = gh.get('google_access');
+      if (ga) { localStorage.setItem('google_tokens_v1', JSON.stringify({ access: ga, refresh: gh.get('google_refresh'), expires: Number(gh.get('google_expires')) || Date.now() + 3500000 })); localStorage.removeItem('google_refresh_cooldown_until'); history.replaceState(null, '', location.pathname + location.search); }
+    }
+  } catch (e) {}
+  V.googleConnect = async function () {
+    var s = V.secret(); if (!s) { alert('Falta el secret de Row en este navegador.'); return; }
+    var r = await fetch('/api/google-callback?action=client-id&secret=' + encodeURIComponent(s)), j = await r.json();
+    if (!j.clientId) { alert('Google Calendar no está configurado en el servidor.'); return; }
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(j.clientId) + '&redirect_uri=' + encodeURIComponent(location.origin + '/api/google-callback') + '&response_type=code&scope=' + encodeURIComponent('https://www.googleapis.com/auth/calendar.events') + '&access_type=offline&prompt=consent&state=' + Math.random().toString(36).slice(2);
+  };
 })();
