@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="lock.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
+<title>Progreso — Row</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="row-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="daylib.js"></script>
+<script src="sync.js" defer></script>
+<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
+<script src="topbar.js" defer></script>
+<script src="vo2-core.js"></script>
+<link rel="stylesheet" href="vo2-pages.css">
+<link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
+<link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
+</head>
+<body>
+<div class="v-page">
+  <div class="v-head"><div><div class="v-eyebrow" id="eyebrow">AsTri Ixtapa-Zihuatanejo</div><h1 class="v-title">Progreso</h1></div></div>
+  <div class="v-grid">
+    <section class="v-card v-c12"><div class="v-sum" id="sum"></div></section>
+    <section class="v-card v-c12"><h3>Marcas</h3><div id="marks"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c12"><h3>Volumen · últimas 4 semanas vs 4 anteriores</h3><div id="vol"><div class="v-empty">Cargando…</div></div></section>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var COL = { swim: '#5BC8F5', bike: '#F2C94C', run: '#7BE0A8' };
+  var NAME = { swim: 'Nado', bike: 'Bici', run: 'Correr' };
+  var GOAL5K = 18 * 60 + 30, FTP_DAY = '2027-01-04';
+  function mmss(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function daysTo(k) { return Math.round((new Date(k + 'T00:00:00Z') - new Date(V.dayKey() + 'T00:00:00Z')) / 86400000); }
+  function row(color, title, value, state, tone) {
+    var c = tone === 'ok' ? '#7BE0A8' : tone === 'warn' ? '#F2C94C' : 'var(--text-tertiary)';
+    return '<div class="v-ses"><div class="v-ico" style="color:' + color + '"><span style="font:800 20px var(--font)">●</span></div><div style="flex:1"><b>' + V.esc(title) + '</b><span>' + V.esc(state) + '</span></div><div style="text-align:right"><b style="color:' + c + '">' + V.esc(value) + '</b></div></div>';
+  }
+  function paintMarks(acts, rides, ivOk) {
+    var out = [];
+    var runs = acts.filter(function (a) { return V.discOf(a) === 'run' && a.distanceMeters >= 4800 && a.durationMin > 0; });
+    if (runs.length) {
+      var best = runs.reduce(function (m, a) { var p = a.durationMin * 60 / (a.distanceMeters / 1000); return !m || p < m.p ? { p: p, a: a } : m; }, null);
+      var t5 = best.p * 5, gap = t5 - GOAL5K;
+      out.push(row(COL.run, '5K · mejor ritmo en 12 sem', mmss(t5), gap <= 0 ? 'Meta <18:30 cumplida' : 'A ' + mmss(gap) + ' de la meta <18:30 (extrapolado de carreras de ' + (best.a.distanceMeters / 1000).toFixed(1) + ' km)', gap <= 0 ? 'ok' : 'warn'));
+    } else out.push(row(COL.run, '5K · meta <18:30', '—', 'Sin carreras de 5 km o más en 12 semanas. Kardias 5K: 28 feb.', 'none'));
+    var sw = acts.filter(function (a) { return V.discOf(a) === 'swim' && a.distanceMeters >= 400 && a.durationMin > 0; });
+    if (sw.length) {
+      var bs = sw.reduce(function (m, a) { var p = a.durationMin * 60 / (a.distanceMeters / 100); return !m || p < m ? p : m; }, 0);
+      out.push(row(COL.swim, 'Nado · mejor ritmo por 100 m', mmss(bs), 'Sesiones de 400 m o más. El test de 400 m cada 4 semanas aún no está agendado.', 'warn'));
+    } else out.push(row(COL.swim, 'Nado · test de 400 m', '—', 'Sin sesión de 400 m o más. Falta hacer el primer test.', 'none'));
+    var d = daysTo(FTP_DAY);
+    out.push(row(COL.bike, 'Bici · FTP', d > 0 ? 'en ' + d + ' d' : '—', d > 0 ? 'Test el 4 de ene. Hoy el valor de 150 W es provisional.' : 'Registra el resultado del test.', 'none'));
+    var good = (rides || []).filter(function (x) { return x.watts && x.hr && x.minutes >= 20; });
+    if (good.length) {
+      var w = good.map(function (x) { return x.watts / x.hr; }), last = good.slice().sort(function (a, b) { return b.date.localeCompare(a.date); })[0];
+      out.push(row(COL.bike, 'Bici · vatios por lpm', (last.watts / last.hr).toFixed(2), 'Última rodada ' + last.date + '. Mejor: ' + Math.max.apply(null, w).toFixed(2) + '.', 'ok'));
+    } else out.push(row(COL.bike, 'Bici · vatios por lpm', '—', ivOk ? 'Intervals.icu conectado, sin rodadas de 20+ min con pulso.' : 'Intervals.icu sin conectar.', 'none'));
+    $('marks').innerHTML = out.join('');
+  }
+  function paintVol(acts, to) {
+    var cut1 = V.addDays(to, -27), cut0 = V.addDays(to, -55), cur = {}, prev = {};
+    acts.forEach(function (a) {
+      var dk = (a.startLocal || '').slice(0, 10), disc = V.discOf(a); if (!COL[disc] || !dk) return;
+      var m = a.durationMin || 0;
+      if (dk >= cut1) cur[disc] = (cur[disc] || 0) + m; else if (dk >= cut0) prev[disc] = (prev[disc] || 0) + m;
+    });
+    $('vol').innerHTML = Object.keys(COL).map(function (k) {
+      var c = (cur[k] || 0) / 4 / 60, p = (prev[k] || 0) / 4 / 60, diff = c - p;
+      var s = !p && !c ? 'Sin datos' : (diff >= 0 ? '+' : '') + diff.toFixed(1) + ' h/sem';
+      return row(COL[k], NAME[k], c.toFixed(1) + ' h/sem', 'Antes: ' + p.toFixed(1) + ' h/sem · ' + s, !c ? 'none' : diff >= 0 ? 'ok' : 'warn');
+    }).join('');
+  }
+  V.whenReady(function () {
+    var wk = Math.ceil(V.daysToRace() / 7);
+    $('sum').innerHTML = '<div><b>' + V.daysToRace() + '</b><span>Días a la carrera</span></div><div><b>' + wk + '</b><span>Semanas</span></div><div><b>' + V.RACE.date.slice(8) + '/' + V.RACE.date.slice(5, 7) + '</b><span>Fecha</span></div>';
+    if (!V.secret()) { $('marks').innerHTML = '<div class="v-empty">Conecta este dispositivo en Ajustes para ver tus marcas.</div>'; $('vol').innerHTML = ''; return; }
+    var to = V.dayKey(), from = V.addDays(to, -83), h = { 'x-dashboard-secret': V.secret() };
+    var ivP = fetch('/api/sync-state?resource=intervals-rides&from=' + V.addDays(to, -83) + '&to=' + to, { headers: h }).then(function (r) { return r.json(); }).catch(function () { return {}; });
+    Promise.all([V.garmin(from, to), ivP]).then(function (r) {
+      var acts = r[0] || [], iv = r[1] || {};
+      paintMarks(acts, iv.rides || [], !!iv.ok);
+      paintVol(acts, to);
+    }).catch(function () { $('marks').innerHTML = '<div class="v-empty">No pude cargar tus datos.</div>'; $('vol').innerHTML = ''; });
+  });
+})();
+</script>
+</body>
+</html>

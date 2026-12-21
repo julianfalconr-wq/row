@@ -622,6 +622,9 @@ body {
   <a href="rendimiento.html" class="bottombar-tab" data-page="rendimiento">
     <i data-lucide="bar-chart-3" class="bottombar-tab-icon"></i><span>Rendimiento</span>
   </a>
+  <a href="progreso.html" class="bottombar-tab" data-page="progreso">
+    <i data-lucide="target" class="bottombar-tab-icon"></i><span>Progreso</span>
+  </a>
   <a href="nutricion.html" class="bottombar-tab" data-page="nutricion">
     <i data-lucide="utensils" class="bottombar-tab-icon"></i><span>Nutrición</span>
   </a>
@@ -740,6 +743,7 @@ body {
     if (p.endsWith('resumen.html')) return 'hoy';
     if (p.endsWith('semana.html')) return 'semana';
     if (p.endsWith('rendimiento.html')) return 'rendimiento';
+    if (p.endsWith('progreso.html')) return 'progreso';
     if (p.endsWith('recuperacion.html')) return 'recuperacion';
     return 'hub'; // index.html (the bento hub) — no bottombar tab represents it
   }
