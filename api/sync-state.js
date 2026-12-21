@@ -381,7 +381,7 @@
 // =============================================================
 
 import { fetchGarminActivities, GarminError } from '../lib/garmin.js';
-import { readAppState, openJSON } from '../lib/server-store.js';
+import { readAppState, writeAppState, openJSON, sealJSON, hasServerKey } from '../lib/server-store.js';
 
 const ALLOWED_KEYS = ['gym', 'finance', 'dailystack'];
 const MAX_BODY_CHARS = 20000; // generous ceiling for a "summary" — guards against accidental raw dumps
@@ -845,6 +845,49 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, date: d.date || null, writtenAt: d.writtenAt || null, summary });
     } catch (e) {
       return res.status(500).json({ error: 'summary_unexpected' });
+    }
+  }
+
+  // Intervals.icu (MyWhoosh llega aquí). La API key la escribe Julián en Row; se guarda
+  // CIFRADA en app_state (intervals_key_v1) y nunca vuelve al navegador.
+  //   GET  ?resource=intervals            -> { connected }
+  //   POST ?resource=intervals {key}      -> guarda la key (valida contra Intervals.icu)
+  //   GET  ?resource=intervals-rides&from=&to=  -> rodadas con vatios y FC (máx 92 días)
+  if (resource === 'intervals' || resource === 'intervals-rides') {
+    if (!checkAuth(req, res)) return;
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY || !hasServerKey()) return res.status(500).json({ error: 'server_not_configured' });
+    const basic = (k) => 'Basic ' + Buffer.from('API_KEY:' + k).toString('base64');
+    try {
+      if (resource === 'intervals' && req.method === 'POST') {
+        let body = req.body;
+        if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+        const key = body && typeof body.key === 'string' ? body.key.trim() : '';
+        if (!key || key.length > 200 || /\s/.test(key)) return res.status(400).json({ error: 'key_invalid' });
+        const t = await fetch('https://intervals.icu/api/v1/athlete/0', { headers: { Authorization: basic(key) } });
+        if (!t.ok) return res.status(400).json({ error: 'key_rejected' });
+        await writeAppState('intervals_key_v1', { sealed: sealJSON({ key }), savedAt: new Date().toISOString() });
+        return res.status(200).json({ ok: true, connected: true });
+      }
+      if (req.method !== 'GET') return res.status(405).json({ error: 'method not allowed' });
+      const row = await readAppState('intervals_key_v1');
+      const stored = row && row.data && row.data.sealed ? openJSON(row.data.sealed) : null;
+      if (resource === 'intervals') return res.status(200).json({ ok: true, connected: !!(stored && stored.key) });
+      if (!stored || !stored.key) return res.status(200).json({ ok: true, connected: false, rides: [] });
+      const { from, to } = req.query || {};
+      if (!DATE_RE.test(from || '') || !DATE_RE.test(to || '')) return res.status(400).json({ error: 'from/to must be YYYY-MM-DD' });
+      if (!((Date.parse(to) - Date.parse(from)) / 86400000 >= 0 && (Date.parse(to) - Date.parse(from)) / 86400000 <= 92)) return res.status(400).json({ error: 'range must be 0-92 days' });
+      const r = await fetch('https://intervals.icu/api/v1/athlete/0/activities?oldest=' + from + '&newest=' + to, { headers: { Authorization: basic(stored.key) } });
+      if (!r.ok) return res.status(200).json({ ok: false, error: 'intervals_' + r.status });
+      const list = await r.json();
+      const rides = (Array.isArray(list) ? list : []).filter((a) => a && /Ride/.test(String(a.type || ''))).map((a) => ({
+        id: a.id, date: String(a.start_date_local || '').slice(0, 10), name: a.name || '', type: a.type,
+        minutes: Math.round((a.moving_time || 0) / 60), watts: a.icu_average_watts || null, np: a.icu_weighted_avg_watts || null,
+        hr: a.average_heartrate || null, source: a.source || null,
+      }));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, connected: true, rides });
+    } catch (e) {
+      return res.status(500).json({ error: 'intervals_unexpected' });
     }
   }
 
