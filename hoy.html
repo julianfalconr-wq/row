@@ -217,11 +217,31 @@
         evs.map(function (e) { return '<div style="display:flex;gap:14px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08)"><b style="min-width:92px;color:#D8B54A;font-variant-numeric:tabular-nums">' + (e.allDay ? 'Todo el día' : V.hhmm(e.start) + '–' + V.hhmm(e.end)) + '</b><span>' + V.esc(e.title) + '</span></div>'; }).join('');
       return '<div style="flex:1;min-width:260px"><div style="font:700 12px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:6px">' + title + '</div>' + rows + '</div>';
     }
+    // despertar = horario base (vacaciones o escuela) adelantado si el primer evento empieza antes (evento − 90 min)
+    function wakeFor(key, evs) {
+      var p = DayLib.loadProfile(), v = p.vacation, base;
+      if (v && v.on && v.from && v.to && key >= v.from && key <= v.to) base = v.wake || '08:00';
+      else { var wd = V.DAYS[new Date(key + 'T12:00:00Z').getUTCDay()]; base = ((p.dayRingSchedule || {})[wd] || {}).wake || '07:00'; }
+      var bm = +base.split(':')[0] * 60 + +base.split(':')[1], first = (evs || []).filter(function (e) { return !e.allDay; })[0];
+      function f(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+      if (first) {
+        var s = V.hhmm(first.start), sm = +s.split(':')[0] * 60 + +s.split(':')[1], need = sm - 90;
+        if (need >= 0 && need < bm) return { t: f(need), why: 'por tu evento de las ' + s };
+      }
+      return { t: base, why: v && v.on && key >= v.from && key <= v.to ? 'modo vacaciones' : 'tu horario' };
+    }
+    function wk(key, evs) { var w = wakeFor(key, evs); return '<div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,.7)">Despertar: <b style="color:#D8B54A">' + w.t + '</b> <span style="color:rgba(255,255,255,.45)">· ' + w.why + '</span></div>'; }
     Promise.all([V.calEvents(todayKey), V.calEvents(addDays(todayKey, 1))]).then(function (r) {
-      var first = (r[1] || []).filter(function (e) { return !e.allDay; })[0];
-      var note = first ? '<p style="font-size:12px;color:rgba(255,255,255,.5);margin:12px 0 0">Primer evento de mañana: ' + V.hhmm(first.start) + '.</p>' : '';
-      box.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:24px">' + col('Hoy', r[0]) + col('Mañana', r[1]) + '</div>' + note;
+      box.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:24px"><div style="flex:1;min-width:260px">' + col('Hoy', r[0]).replace(/^<div[^>]*>/, '').replace(/<\/div>$/, '') + wk(todayKey, r[0]) + '</div><div style="flex:1;min-width:260px">' + col('Mañana', r[1]).replace(/^<div[^>]*>/, '').replace(/<\/div>$/, '') + wk(addDays(todayKey, 1), r[1]) + '</div></div>';
     });
+    // manda UNA vez el refresh token de Google al servidor, para que el resumen diario lea el calendario
+    try {
+      var gt = JSON.parse(localStorage.getItem('google_tokens_v1') || 'null'), sec = V.secret();
+      if (gt && gt.refresh && sec && localStorage.getItem('gcal:pushed') !== gt.refresh.slice(-12)) {
+        fetch('/api/sync-state?resource=google-token&secret=' + encodeURIComponent(sec), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh: gt.refresh }) })
+          .then(function (r) { if (r.ok) localStorage.setItem('gcal:pushed', gt.refresh.slice(-12)); }).catch(function () {});
+      }
+    } catch (e) {}
   })();
 })();
 </script>

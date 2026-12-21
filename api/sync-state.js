@@ -704,6 +704,8 @@ function sanitizeFuelingSettings(raw) {
 }
 const getGeneralSettings = () => getConfigRow('general');
 const saveGeneralSettings = (settings) => saveConfigRow('general', settings);
+const getGoogleToken = () => getConfigRow('googleToken');
+const saveGoogleToken = (v) => saveConfigRow('googleToken', v);
 const getActivityTypes = () => getConfigRow('activityTypes');
 const saveActivityTypes = (types) => saveConfigRow('activityTypes', types);
 const getRaceChecklist = () => getConfigRow('raceChecklist');
@@ -841,6 +843,55 @@ export default async function handler(req, res) {
     } catch (e) {
       if (e instanceof GarminError) return res.status(e.status).json({ error: e.code });
       return res.status(500).json({ error: 'garmin_unexpected' });
+    }
+  }
+
+  // Google Calendar en el servidor: el navegador manda UNA vez el refresh token (POST google-token) y el
+  // brief diario lee los eventos del día (GET calendar-day&date=YYYY-MM-DD). Se guarda en habit_config
+  // (solo accesible con service key), nunca en app_state.
+  if (resource === 'google-token' || resource === 'calendar-day') {
+    if (!checkAuth(req, res)) return;
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) {
+      return res.status(500).json({ error: 'missing SUPABASE_URL / SUPABASE_SERVICE_KEY' });
+    }
+    try {
+      if (resource === 'google-token') {
+        if (req.method === 'GET') {
+          const row = await getGoogleToken();
+          return res.status(200).json({ ok: true, connected: !!(row && row.refresh) });
+        }
+        if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
+        let body = req.body;
+        if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+        const refresh = body && typeof body.refresh === 'string' ? body.refresh.trim() : '';
+        if (!refresh || refresh.length > 4000) return res.status(400).json({ error: 'refresh required' });
+        await saveGoogleToken({ refresh, savedAt: new Date().toISOString() });
+        return res.status(200).json({ ok: true });
+      }
+      if (req.method !== 'GET') return res.status(405).json({ error: 'method not allowed' });
+      const date = String((req.query && req.query.date) || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'date required' });
+      const row = await getGoogleToken();
+      if (!row || !row.refresh) return res.status(200).json({ ok: true, connected: false, events: [] });
+      const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim(), clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+      if (!clientId || !clientSecret) return res.status(200).json({ ok: true, connected: false, events: [], error: 'google_env_missing' });
+      const tr = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: row.refresh, grant_type: 'refresh_token' }).toString(),
+      });
+      const tj = await tr.json().catch(() => ({}));
+      if (!tr.ok || !tj.access_token) return res.status(200).json({ ok: true, connected: false, events: [], error: 'google_refresh_failed' });
+      const qs = new URLSearchParams({ timeMin: date + 'T00:00:00-06:00', timeMax: date + 'T23:59:59-06:00', singleEvents: 'true', orderBy: 'startTime', maxResults: '50' });
+      const er = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?' + qs.toString(), { headers: { Authorization: 'Bearer ' + tj.access_token } });
+      const ej = await er.json().catch(() => ({}));
+      if (!er.ok) return res.status(200).json({ ok: true, connected: true, events: [], error: 'google_list_failed' });
+      const events = (ej.items || []).filter((e) => e.status !== 'cancelled').map((e) => ({
+        title: e.summary || '(sin título)', allDay: !!(e.start && e.start.date),
+        start: (e.start && (e.start.dateTime || e.start.date)) || null, end: (e.end && (e.end.dateTime || e.end.date)) || null,
+      }));
+      return res.status(200).json({ ok: true, connected: true, events });
+    } catch (e) {
+      return res.status(500).json({ error: 'calendar_unexpected' });
     }
   }
 
