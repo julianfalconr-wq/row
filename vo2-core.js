@@ -76,6 +76,9 @@
       return Object.keys(out).sort().reverse().map(function (k) { return out[k]; });
     }); });
   };
+  V.whoopStrain = function () {
+    return whoopToken().then(function (t) { if (!t) return null; return wget('/cycle', 1, t).then(function (j) { var r = j && j.records && j.records[0]; return r && r.score && r.score.strain != null ? Math.round(r.score.strain * 10) / 10 : null; }); });
+  };
   V.zone = function (p) { return p == null ? null : p >= 67 ? { c: '#7BE0A8', t: 'Listo para entrenar' } : p >= 34 ? { c: '#F2C94C', t: 'Entrena con cabeza' } : { c: '#FF6B6B', t: 'Día de recuperar' }; };
 
   V.ring = function (pct, size, color, label) {

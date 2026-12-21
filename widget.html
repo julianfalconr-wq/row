@@ -30,6 +30,11 @@
   .wst b{display:block;font:800 22px Inter,sans-serif;color:#fff}
   .wit{display:flex;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.08);font:500 14px Inter,sans-serif}
   .wit:first-of-type{border-top:0}.wit b{color:#F2C94C;min-width:74px;font-variant-numeric:tabular-nums}
+  .wtalk{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;background:linear-gradient(135deg,rgba(242,201,76,.22),rgba(242,201,76,.06));border:1px solid rgba(242,201,76,.35);border-radius:22px;padding:12px 16px;transition:transform .18s,box-shadow .18s}
+  .wtalk:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(242,201,76,.18)}.wtalk:active{transform:scale(.98)}
+  .wlogo{width:46px;height:46px;border-radius:50%;background:#F2C94C;display:grid;place-items:center;flex:none;animation:wpulse 2.6s ease-in-out infinite}
+  @keyframes wpulse{0%,100%{box-shadow:0 0 0 0 rgba(242,201,76,.45)}50%{box-shadow:0 0 0 10px rgba(242,201,76,0)}}
+  .wtalk b{display:block;font:700 15px Inter,sans-serif}.wtalk small{font:500 12px Inter,sans-serif;color:rgba(255,255,255,.6)}
   .wm{font:500 13px Inter,sans-serif;color:rgba(255,255,255,.55)}
   .wh{display:flex;justify-content:space-between;font:600 12px Inter,sans-serif;color:rgba(255,255,255,.45);padding:0 4px}
   .wh a{color:#F2C94C;text-decoration:none}
@@ -37,7 +42,8 @@
 </head>
 <body>
 <div class="w">
-  <div class="wh"><span id="wd">—</span><a href="#" id="wr">Actualizar</a></div>
+  <a class="wtalk" href="https://claude.ai/new" target="_blank" rel="noopener" title="Hablar con Claude: abre un chat nuevo; ahí toca el icono de voz para llamar"><span class="wlogo"><svg viewBox="0 0 24 24" width="26" height="26" fill="#111"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z"/></svg></span><span><b>Hablar con Claude</b><small>Registra comida, entrenos y más</small></span></a>
+  <div class="wh"><span id="wd">—</span><span><a href="#" id="wr">Actualizar</a></span></div>
   <div class="wc"><div class="wk">Ixtapa · Sprint</div><div class="wrace"><b id="wdays">—</b><span id="wdate">días para<br>la carrera</span></div></div>
   <div class="wc"><div class="wk">Recuperación WHOOP</div><div id="wrec" class="wm">Cargando…</div></div>
   <div class="wc"><div class="wk">Hoy toca</div><div id="wses" class="wm">Cargando…</div></div>
@@ -58,8 +64,9 @@
       var l = (days || []).filter(function (d) { return d.rec != null; })[0];
       if (!l) { $('wrec').textContent = 'Aún no hay recuperación de hoy.'; return; }
       var z = V.zone(l.rec), sl = (days.filter(function (d) { return d.sleepH != null; })[0]) || {};
-      $('wrec').innerHTML = '<div class="wrow">' + V.ring(l.rec, 92, z.c) + '<div><b style="font:700 17px Inter">' + z.t + '</b><div class="wst" style="margin-top:8px"><div><b>' + (l.hrv != null ? l.hrv : '—') + '</b>HRV ms</div><div><b>' + (sl.sleepH != null ? sl.sleepH : '—') + '</b>Sueño h</div></div></div></div>';
+      $('wrec').innerHTML = '<div class="wrow">' + V.ring(l.rec, 92, z.c) + '<div><b style="font:700 17px Inter">' + z.t + '</b><div class="wst" style="margin-top:8px"><div><b>' + (l.hrv != null ? l.hrv : '—') + '</b>HRV ms</div><div><b>' + (sl.sleepH != null ? sl.sleepH : '—') + '</b>Sueño h</div><div><b id="wstrain">—</b>Strain</div></div></div></div>';
     }).catch(function () { $('wrec').textContent = 'WHOOP no disponible.'; });
+    V.whoopStrain().then(function (v) { var e = $('wstrain'); if (e) e.textContent = v != null ? v : '—'; }).catch(function () {});
     V.rhythm().then(function (rh) {
       var items = rh ? (rh[V.DAYS[V.todayIdx()]] || []).filter(function (x) { return x.discipline !== 'rest'; }) : [];
       $('wses').innerHTML = items.length ? items.map(function (it) {
