@@ -30,6 +30,7 @@
     <section class="v-card v-c5"><h3>Notas del día</h3><div id="notes"></div></section>
     <section class="v-card v-c7"><h3>Tu semana</h3><div id="week"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c5"><h3>Tareas del día <small id="tasksCount" class="v-h3s"></small></h3><div id="tasks"></div></section>
+    <section class="v-card v-c12" id="agenda"><h3>Agenda <small class="v-h3s">Google Calendar · hoy y mañana</small></h3><div id="agBody"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c12" id="vac"><h3>Modo vacaciones</h3><div id="vacBody"></div></section>
   </div>
 </div>
@@ -180,7 +181,7 @@
         '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">' +
         [['vFrom', 'Desde', 'date', v.from || todayKey], ['vTo', 'Hasta', 'date', v.to || ''], ['vWake', 'Despertar', 'time', v.wake || '08:00'], ['vSleep', 'Dormir', 'time', v.sleep || '23:30']].map(function (f) {
           return '<label style="display:flex;flex-direction:column;gap:4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.55)">' + f[1] + '<input id="' + f[0] + '" type="' + f[2] + '" value="' + f[3] + '" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#fff;padding:8px 10px;font:600 14px Inter,sans-serif"></label>';
-        }).join('') + '<button id="vSave" style="background:#D8B54A;color:#111;border:0;border-radius:999px;padding:10px 18px;font:700 13px Inter,sans-serif;cursor:pointer">Guardar</button><span id="vMsg" style="font-size:12px;color:rgba(255,255,255,.6)"></span></div>' +
+        }).join('') + '<div style="display:flex;align-items:center;gap:12px;height:38px"><button id="vSave" style="background:#D8B54A;color:#111;border:0;border-radius:999px;padding:10px 18px;font:700 13px Inter,sans-serif;cursor:pointer">Guardar</button><span id="vMsg" style="font-size:12px;color:rgba(255,255,255,.6)"></span></div></div>' +
         '<p style="font-size:12px;color:rgba(255,255,255,.5);margin:12px 0 0">Durante estas fechas el resumen y el plan usan estas horas en lugar de tu horario de escuela.</p>';
       $('vSave').onclick = save;
     }
@@ -205,6 +206,22 @@
     if (s) fetch('/api/sync-state?resource=general-settings', { headers: { 'x-dashboard-secret': s } }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.settings && j.settings.vacation) { DayLib.saveProfile(Object.assign({}, DayLib.loadProfile(), { vacation: j.settings.vacation })); paint(); }
     }).catch(function () {});
+  })();
+
+  // ---- Agenda de Google Calendar (hoy y mañana) ----
+  (function () {
+    var box = $('agBody'); if (!box) return;
+    function addDays(k, n) { var d = new Date(k + 'T12:00:00-06:00'); d.setDate(d.getDate() + n); return V.dayKey(d); }
+    function col(title, evs) {
+      var rows = !evs ? '<div class="v-empty">Conecta Google Calendar (en Entreno o Ajustes) para ver tus eventos.</div>' : !evs.length ? '<div class="v-empty">Sin eventos.</div>' :
+        evs.map(function (e) { return '<div style="display:flex;gap:14px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08)"><b style="min-width:92px;color:#D8B54A;font-variant-numeric:tabular-nums">' + (e.allDay ? 'Todo el día' : V.hhmm(e.start) + '–' + V.hhmm(e.end)) + '</b><span>' + V.esc(e.title) + '</span></div>'; }).join('');
+      return '<div style="flex:1;min-width:260px"><div style="font:700 12px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:6px">' + title + '</div>' + rows + '</div>';
+    }
+    Promise.all([V.calEvents(todayKey), V.calEvents(addDays(todayKey, 1))]).then(function (r) {
+      var first = (r[1] || []).filter(function (e) { return !e.allDay; })[0];
+      var note = first ? '<p style="font-size:12px;color:rgba(255,255,255,.5);margin:12px 0 0">Primer evento de mañana: ' + V.hhmm(first.start) + '.</p>' : '';
+      box.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:24px">' + col('Hoy', r[0]) + col('Mañana', r[1]) + '</div>' + note;
+    });
   })();
 })();
 </script>
