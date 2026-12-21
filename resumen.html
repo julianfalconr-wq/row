@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="lock.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0908">
+<meta name="color-scheme" content="dark">
+<title>Resumen — Row</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="row-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="daylib.js"></script>
+<script src="sync.js" defer></script>
+<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
+<script src="topbar.js" defer></script>
+<script src="vo2-core.js"></script>
+<link rel="stylesheet" href="vo2-pages.css">
+<link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
+<link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
+<style>
+/* Resumen visual: mismo diseño que la imagen "Plan del día" (scripts/render_day.py),
+   pero responsivo y alimentado con el resumen que Claude guarda cada mañana. */
+.rs{--gold:#e8c35a;--gold2:#f3d77a;--mut:#a59f93;font-family:'Inter',system-ui,sans-serif;color:#f4efe4;max-width:1180px;margin:0 auto}
+.rs *{box-sizing:border-box}
+.rs-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:clamp(12px,1.6vw,15px);color:var(--gold);font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+.rs h1{font-size:clamp(34px,7vw,64px);font-weight:800;letter-spacing:-1.5px;line-height:1.02;margin:6px 0 20px;color:#fff}
+.rs-row{display:grid;gap:14px;margin-bottom:14px}
+.rs-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.rs-four{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.rs-card{background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 14px 30px rgba(0,0,0,.35);border-radius:22px;padding:18px 18px;min-width:0}
+.rs-stat .l{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:1.2px;text-transform:uppercase}
+.rs-stat .v{font-size:clamp(34px,6vw,52px);font-weight:800;line-height:1.05;margin-top:6px}
+.rs-stat .v small{font-size:18px;font-weight:600;color:var(--mut);margin-left:3px}
+.rs-stat .s{font-size:13px;color:var(--mut);margin-top:3px;font-weight:500}
+.rs-sec{display:grid;grid-template-columns:6px minmax(0,1fr);gap:10px}
+.rs-bar{border-radius:6px;background:linear-gradient(var(--gold2),#b88a2a)}
+.rs-h{font-size:15px;font-weight:800;letter-spacing:1.5px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:var(--gold);text-transform:uppercase}
+.rs-h span{font-size:12px;color:var(--mut);font-weight:600;letter-spacing:0;text-align:right;text-transform:none}
+.rs-tl .r{display:grid;grid-template-columns:62px 20px 1fr;column-gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.10);font-size:15px;line-height:1.25;align-items:start}
+.rs-tl .r:first-child{border-top:0;padding-top:2px}
+.rs-tl .t{font-weight:800;color:#fff}
+.rs-tl .sq{width:18px;height:18px;border-radius:6px;margin-top:1px}
+.rs-tl .d b{font-weight:800;color:#fff}
+.rs-tl .d i{display:block;font-style:normal;font-size:13px;color:var(--mut);margin-top:2px}
+.rs-kv{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:9px;font-size:14px}
+.rs-kv div:nth-child(odd){color:var(--mut);font-weight:500}
+.rs-kv div:nth-child(even){font-weight:800;text-align:right;color:#fff}
+.rs-nota{margin-top:12px;font-size:13px;font-weight:600;color:#f1d98a;background:rgba(232,195,90,.12);border:1px solid rgba(232,195,90,.28);border-radius:12px;padding:9px 11px;line-height:1.3}
+.rs-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.rs-day{aspect-ratio:1;border-radius:10px;background:rgba(255,255,255,.05);border:2px dashed rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#8d877b}
+.rs-day.s{border:0;color:#1a1409}
+.rs-lg{display:flex;gap:6px 10px;align-items:center;margin-top:12px;font-size:12px;color:var(--mut);font-weight:500;flex-wrap:wrap}
+.rs-lg i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:4px;vertical-align:-2px}
+.rs-hab{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.rs-hb{display:grid;grid-template-columns:26px 1fr auto;column-gap:9px;align-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 11px;font-size:14px;font-weight:600;min-height:50px}
+.rs-hb .c{width:24px;height:24px;border-radius:8px;border:3px solid rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;color:#0a0908;font-size:14px;font-weight:800}
+.rs-hb .n{font-size:12px;color:var(--mut);font-weight:700;text-align:right;white-space:nowrap;line-height:1.15}
+.rs-hb.done{background:rgba(232,195,90,.14);border-color:rgba(232,195,90,.35)}
+.rs-hb.done .c{background:var(--gold);border-color:var(--gold)}
+.rs-hb.done .nm{text-decoration:line-through;color:var(--mut)}
+.rs-hb.done .n{color:var(--gold)}
+.rs-ojo{background:linear-gradient(135deg,#f3d77a,#c89a30);color:#1a1409;border-radius:22px;padding:18px 20px;font-size:clamp(16px,2.6vw,20px);font-weight:800;box-shadow:0 14px 30px rgba(0,0,0,.35);margin-bottom:14px}
+.rs-note{font-size:12px;color:var(--mut);margin:0 0 12px}
+.rs-note.warn{color:#f1d98a}
+.rs-empty{padding:28px 20px;text-align:center;color:var(--mut);font-size:15px;line-height:1.5}
+.rs-go{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 18px}
+.rs-go a{display:inline-block;padding:12px 18px;border-radius:14px;font-weight:800;font-size:14px;text-decoration:none;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.14)}
+.rs-go a.main{background:linear-gradient(135deg,#f3d77a,#c89a30);color:#1a1409;border:0}
+</style>
+</head>
+<body>
+<div class="v-page">
+  <div class="rs" id="rs"><div class="rs-empty">Cargando resumen…</div></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var STAR = { 1: '#f4a6c8', 2: '#ff6fa5', 3: '#f5c02e', 4: '#9be04a', 5: '#79cdee' };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  // Colors come from the summary: only accept plain CSS color tokens.
+  var col = function (c, def) { c = String(c || ''); return /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : def; };
+  var root = document.getElementById('rs');
+  var NAV = '<div class="rs-go"><a class="main" href="hoy.html">Ir a Hoy</a><a href="index.html?panel=1">Panel</a><a href="semana.html">Plan</a></div>';
+
+  function kv(rows) {
+    return '<div class="rs-kv">' + (rows || []).map(function (r) { return '<div>' + esc(r[0]) + '</div><div>' + esc(r[1]) + '</div>'; }).join('') + '</div>';
+  }
+  function sec(inner) { return '<div class="rs-sec"><div class="rs-bar"></div><div class="rs-card">' + inner + '</div></div>'; }
+  function head(t, s) { return '<div class="rs-h">' + esc(t) + ' <span>' + esc(s || '') + '</span></div>'; }
+
+  function render(res) {
+    var s = res.summary, today = (window.V && V.dayKey) ? V.dayKey() : '';
+    var h = '';
+    if (res.date && today && res.date !== today) h += '<p class="rs-note warn">Este es el resumen del ' + esc(res.date) + '. El de hoy llega cuando corra la tarea de la mañana.</p>';
+    h += '<div class="rs-top"><div>' + esc(s.date_label) + '</div><div>' + esc(s.race_label) + '</div></div>';
+    h += '<h1>' + esc(s.title || 'Resumen del día') + '</h1>';
+    h += NAV;
+    h += '<div class="rs-row rs-stats">' + (s.stats || []).map(function (x) {
+      return '<div class="rs-card rs-stat"><div class="l">' + esc(x.l) + '</div><div class="v" style="color:' + col(x.color, '#ffffff') + '">' + esc(x.v) + (x.u ? '<small>' + esc(x.u) + '</small>' : '') + '</div><div class="s">' + esc(x.s || '') + '</div></div>';
+    }).join('') + '</div>';
+
+    var tl = (s.timeline || []).map(function (r) {
+      return '<div class="r"><div class="t">' + esc(r.t) + '</div><div><div class="sq" style="background:' + col(r.color, '#aeb3bb') + '"></div></div><div class="d"><b>' + esc(r.title) + '</b>' + (r.sub ? '<i>' + esc(r.sub) + '</i>' : '') + '</div></div>';
+    }).join('');
+    var ay = s.ayer || {}, co = s.comida || {}, wk = s.week || {};
+    var days = (wk.days || []).map(function (x) {
+      var st = +x.stars;
+      return STAR[st] ? '<div class="rs-day s" style="background:' + STAR[st] + '">' + esc(x.label) + '</div>' : '<div class="rs-day">' + esc(x.label) + '</div>';
+    }).join('');
+    var legend = Object.keys(STAR).map(function (n) { return '<span><i style="background:' + STAR[n] + '"></i>' + n + '</span>'; }).join('') + '<span><i style="background:transparent;border:2px dashed rgba(255,255,255,.3)"></i>sin registro</span>';
+
+    h += '<div class="rs-row rs-four">';
+    h += sec(head(s.today_title || 'Hoy', s.today_note) + '<div class="rs-tl">' + tl + '</div>');
+    h += sec(head(ay.title || 'Ayer', ay.sub) + kv(ay.rows));
+    h += sec(head(co.title || 'Comida', co.sub) + kv(co.rows) + (co.nota ? '<div class="rs-nota">' + esc(co.nota) + '</div>' : ''));
+    h += sec(head('7 días', wk.range) + '<div class="rs-strip">' + days + '</div><div class="rs-lg">' + legend + '</div>' + '<div class="rs-h" style="margin:16px 0 10px">Semana <span>Garmin</span></div>' + kv(wk.rows));
+    h += '</div>';
+
+    var hs = Array.isArray(s.habits) ? s.habits : [], done = 0, pts = 0;
+    var hb = hs.map(function (x) {
+      var g = x.goal == null ? 1 : +x.goal, n = +x.done || 0, ok = g > 0 && n >= g && !x.quit;
+      if (ok) { done++; pts += +x.pts || 0; }
+      return '<div class="rs-hb' + (ok ? ' done' : '') + '"><div class="c">' + (ok ? '✓' : '') + '</div><div class="nm">' + esc(x.name) + '</div><div class="n">' + esc(x.extra || (n + '/' + g)) + '<br>+' + esc(x.pts || 0) + '</div></div>';
+    }).join('');
+    if (hs.length) h += '<div class="rs-row"><div class="rs-sec"><div class="rs-bar"></div><div class="rs-card">' + head('Hábitos', done + ' de ' + hs.length + ' · ' + pts + ' pts') + '<div class="rs-hab">' + hb + '</div></div></div></div>';
+    if (s.ojo) h += '<div class="rs-ojo">' + esc(s.ojo) + '</div>';
+    root.innerHTML = h;
+  }
+
+  function empty(msg) { root.innerHTML = '<div class="rs-card"><div class="rs-empty">' + esc(msg) + '</div></div>' + NAV; }
+
+  function go() {
+    var secret = (window.V && V.secret) ? V.secret() : '';
+    if (!secret) return empty('Abre Row una vez en Ajustes para conectar este dispositivo y aquí aparecerá tu resumen.');
+    fetch('/api/sync-state?resource=daily-summary', { headers: { 'x-dashboard-secret': secret }, cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (j) {
+        if (!j || !j.ok) return empty('No pude leer el resumen. Intenta de nuevo en un momento.');
+        if (!j.summary) return empty('Todavía no hay resumen guardado. Aparece cuando corre la tarea de la mañana.');
+        try { render(j); } catch (e) { empty('El resumen guardado tiene un formato que no pude mostrar.'); }
+      })
+      .catch(function () { empty('Sin conexión. Intenta de nuevo en un momento.'); });
+  }
+  if (window.V && V.whenReady) V.whenReady(go); else document.addEventListener('DOMContentLoaded', go);
+})();
+</script>
+</body>
+</html>

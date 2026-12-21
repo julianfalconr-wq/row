@@ -9,6 +9,18 @@
      lesson as daylib.js/RowIcons, applied to something that actually
      needs to block, not just be ready in time). -->
 <script src="lock.js"></script>
+<script>
+// Primera apertura de Row en esta sesión → pantalla Resumen (el resumen visual del día).
+// ?panel=1 o haber entrado ya en esta sesión deja ver el panel normal.
+(function () {
+  try {
+    if (/[?&]panel=/.test(location.search)) return;
+    if (sessionStorage.getItem('row:entered')) return;
+    sessionStorage.setItem('row:entered', '1');
+    location.replace('resumen.html');
+  } catch (e) {}
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050506">
 <title>Julian's Dashboard</title>
