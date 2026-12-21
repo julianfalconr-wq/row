@@ -26,6 +26,7 @@
   <div class="v-grid">
     <section class="v-card v-c12"><div class="v-sum" id="sum"></div></section>
     <section class="v-card v-c12"><h3 id="barsTitle">Volumen</h3><div class="v-bars" id="bars"></div><div class="v-legend" id="legend"></div></section>
+    <section class="v-card v-c12" id="ivCard"><h3>Bici en rodillo · vatios a la misma FC</h3><div id="ivBody"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c12"><h3>Actividades</h3><div id="list"><div class="v-empty">Cargando…</div></div></section>
   </div>
 </div>
@@ -77,6 +78,43 @@
     render(7);
     $('tabs').onclick = function (e) { var b = e.target.closest('[data-p]'); if (!b) return; document.querySelectorAll('.v-tab').forEach(function (t) { t.classList.toggle('on', t === b); }); render(+b.dataset.p); };
   });
+})();
+
+(function () {
+  // Intervals.icu (MyWhoosh): vatios por pulsación = vatios promedio / FC promedio. Si sube con el tiempo, estás más eficiente.
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(x) { return V.esc(x); }
+  function secretH() { return { 'x-dashboard-secret': V.secret() }; }
+  function paint(rides) {
+    var r = (rides || []).filter(function (x) { return x.watts && x.hr && x.minutes >= 20; }).sort(function (a, b) { return b.date.localeCompare(a.date); });
+    if (!r.length) { $('ivBody').innerHTML = '<div class="v-empty">Conectado. Aún no hay rodadas de 20+ min con vatios y pulso.</div>'; return; }
+    $('ivBody').innerHTML = '<div class="v-empty" style="text-align:left;margin-bottom:8px">Más W por lpm = más eficiente. Compara rodadas del mismo tipo (Z2 con Z2).</div>' + r.slice(0, 12).map(function (x) {
+      return '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.08);font-size:14px"><span>' + esc(x.date) + ' · ' + esc(x.name || 'Rodada') + ' · ' + x.minutes + ' min</span><b>' + x.watts + ' W · ' + Math.round(x.hr) + ' lpm · ' + (x.watts / x.hr).toFixed(2) + ' W/lpm</b></div>';
+    }).join('');
+  }
+  function form(msg) {
+    $('ivBody').innerHTML = '<div class="v-empty" style="text-align:left">' + (msg || 'Pega tu API key de Intervals.icu (Settings → Developer Settings). Se guarda cifrada en el servidor.') + '</div><div style="display:flex;gap:8px;margin-top:8px"><input id="ivKey" type="password" autocomplete="off" placeholder="API key" style="flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff"><button id="ivSave" class="v-tab on" style="padding:10px 14px">Conectar</button></div>';
+    $('ivSave').onclick = function () {
+      var k = $('ivKey').value.trim(); if (!k) return; $('ivSave').disabled = true;
+      fetch('/api/sync-state?resource=intervals', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, secretH()), body: JSON.stringify({ key: k }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (j) { if (j && j.ok) load(); else form(j && j.error === 'key_rejected' ? 'Intervals.icu rechazó esa key. Revisa que la copiaste completa.' : 'No se pudo guardar. Intenta de nuevo.'); })
+        .catch(function () { form('Sin conexión. Intenta de nuevo.'); });
+    };
+  }
+  function load() {
+    if (!V.secret()) { $('ivBody').innerHTML = '<div class="v-empty">Conecta este dispositivo en Ajustes para ver esto.</div>'; return; }
+    fetch('/api/sync-state?resource=intervals', { headers: secretH() }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) { $('ivBody').innerHTML = '<div class="v-empty">No pude leer Intervals.icu.</div>'; return; }
+      if (!j.connected) return form();
+      var to = V.dayKey(), from = V.addDays(to, -60);
+      return fetch('/api/sync-state?resource=intervals-rides&from=' + from + '&to=' + to, { headers: secretH() }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok) { $('ivBody').innerHTML = '<div class="v-empty">Intervals.icu no respondió (' + esc(d && d.error || 'error') + ').</div>'; return; }
+        paint(d.rides);
+      });
+    }).catch(function () { $('ivBody').innerHTML = '<div class="v-empty">Sin conexión.</div>'; });
+  }
+  V.whenReady(load);
 })();
 </script>
 </body>
