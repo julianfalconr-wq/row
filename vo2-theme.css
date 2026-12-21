@@ -59,7 +59,7 @@ body {
 }
 
 /* ---- Primary buttons: pale gold pill ---- */
-.btn-primary, .ru-btn-primary, button.primary {
+.btn-primary, .ru-btn-primary, button.primary, .wt-save-btn, .po-btn-primary {
   background: linear-gradient(180deg, var(--btn-primary-a), var(--btn-primary-b)) !important;
   color: var(--btn-primary-text) !important;
   border-radius: 999px !important;
