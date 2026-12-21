@@ -182,6 +182,24 @@
     'active training restrictions': 'Restricciones de entreno activas', 'no active restrictions': 'No hay restricciones activas', 'end early': 'Terminar',
     'app lock': 'Bloqueo de la app', 'change pin': 'Cambiar PIN', 'saved ✓': 'Guardado ✓'
   });
+  Object.assign(D, {
+    'rest': 'Descanso', 'easy': 'Fácil', 'interval': 'Intervalos', 'long': 'Largo', 'brick': 'Brick', 'week': 'Semana', 'easy merged': 'fácil combinado',
+    '+ add a second session': '+ Añadir una segunda sesión', 'long run cap': 'Tope de carrera larga',
+    '+ add a date-range override': '+ Añadir un cambio por rango de fechas',
+    '⚠ leg-load conflict: a hard run session the same day as legs/explosive strength': '⚠ Choque de carga de piernas: correr fuerte el mismo día que piernas o fuerza explosiva',
+    'gel size (g carbs/gel)': 'Tamaño del gel (g de carbos por gel)', 'max carbs — hard cap (g/h)': 'Máx. de carbos: tope (g/h)',
+    'carbs 60-90min, easy (g/h)': 'Carbos 60–90 min, fácil (g/h)', 'carbs 90-150min, easy (g/h)': 'Carbos 90–150 min, fácil (g/h)',
+    'carbs 60-90min, hard (g/h)': 'Carbos 60–90 min, fuerte (g/h)', 'carbs 90-150min, hard (g/h)': 'Carbos 90–150 min, fuerte (g/h)',
+    'fluid (ml/h)': 'Líquido (ml/h)', 'sodium applies from (session min)': 'Sodio desde (min de sesión)',
+    'after, carbs (g per kg bodyweight)': 'Después: carbos (g por kg de peso)', 'after, protein (g per kg bodyweight)': 'Después: proteína (g por kg de peso)'
+  });
+  var DAYES = { mon: 'lunes', tue: 'martes', wed: 'miércoles', thu: 'jueves', fri: 'viernes', sat: 'sábado', sun: 'domingo', monday: 'lunes', tuesday: 'martes', wednesday: 'miércoles', thursday: 'jueves', friday: 'viernes', saturday: 'sábado', sunday: 'domingo' };
+  var DISC = { run: 'Correr', bike: 'Bici', swim: 'Nado', strength: 'Fuerza' };
+  var KIND = { easy: 'Fácil', interval: 'Intervalos', long: 'Largo', brick: 'Brick', technique: 'Técnica', pace: 'Ritmo', recovery: 'Recuperación', 'full body': 'Full Body', fullbody: 'Full Body', rest: 'Descanso' };
+  P.push([/^(Run|Bike|Swim|Strength) · (.+)$/i, function (m) { var k = m[2].toLowerCase(); return DISC[m[1].toLowerCase()] + ' · ' + (KIND[k] || m[2]); }]);
+  P.push([/^⚠ Hard session \(interval\/long\) back-to-back with (\w+)$/i, function (m) { return '⚠ Sesión dura (intervalos/largo) pegada con ' + (DAYES[m[1].toLowerCase()] || m[1]); }]);
+  P.push([/^Long run cap: (.+) default, no date overrides$/i, function (m) { return 'Tope de carrera larga: ' + m[1] + ' por defecto, sin cambios por fechas'; }]);
+  P.push([/^(?:Run|Bike|Swim|Strength) \d+ sessions?.*$/i, function (m) { return m[0].replace(/\bRun\b/g, 'Correr').replace(/\bBike\b/g, 'Bici').replace(/\bSwim\b/g, 'Nado').replace(/\bStrength\b/g, 'Fuerza').replace(/\bsessions\b/g, 'sesiones').replace(/\bsession\b/g, 'sesión').replace(/\bFullbody\b/gi, 'Full Body'); }]);
   LONG_AJ.forEach(function (x) { LONG.push(x); });
   var MONTH = { morning: 'la mañana', evening: 'la noche', midday: 'el mediodía', lunch: 'la comida', anytime: 'cualquier hora' };
   var P = [
