@@ -200,7 +200,7 @@ body.has-bottombar {
   .topbar-icon-btn { width: 40px; height: 38px; }
   .topbar-icon { width: 18px; height: 18px; }
   .bottombar-tab-icon { width: 22px; height: 22px; }
-  .bottombar-tab { font-size: 10px; }
+  .bottombar-tab { font-size: 9px; letter-spacing: -0.02em; }
 }
 html, body { -webkit-text-size-adjust: 100%; }
 @media (max-width: 768px) {
