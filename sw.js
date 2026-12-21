@@ -18,14 +18,14 @@ self.addEventListener('push', (event) => {
     body: data.body || '',
     icon: '/assets/chat-icon.png',
     badge: '/assets/chat-icon.png',
-    data: { url: data.url || '/health.html?openChat=1' },
+    data: { url: data.url || '/hoy.html?openChat=1' },
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/health.html?openChat=1';
+  const url = (event.notification.data && event.notification.data.url) || '/hoy.html?openChat=1';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {

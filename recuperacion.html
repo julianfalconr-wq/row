@@ -18,6 +18,25 @@
 <link rel="stylesheet" href="vo2-pages.css">
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
 <link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
+<style>
+#whoopFull .wf-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+#whoopFull .wf-logo{font-weight:800;letter-spacing:.18em;font-size:13px;color:#D8B54A}
+#whoopFull .wf-who{flex:1;color:rgba(255,255,255,.6);font-size:13px}
+#whoopFull .wf-act{display:flex;gap:8px}
+#whoopFull .wf-ic,#whoopFull .wf-btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:6px 12px;font:600 12px Inter,sans-serif;cursor:pointer}
+#whoopFull .wf-btn{padding:12px 22px;font-size:14px;background:#D8B54A;color:#111;border:0}
+#whoopFull .wf-off{text-align:center;padding:20px}
+#whoopFull .wf-off p{color:rgba(255,255,255,.6);margin:10px 0 16px;font-size:14px}
+#whoopFull .wf-b{margin-bottom:22px}
+#whoopFull h4{margin:0 0 10px;font:700 12px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+#whoopFull .wf-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+#whoopFull .wf-c{background:rgba(255,255,255,.04);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px}
+#whoopFull .wf-c span{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.5);font-weight:700}
+#whoopFull .wf-c b{font:700 20px Inter,sans-serif;font-variant-numeric:tabular-nums}
+#whoopFull .wf-c b small{font-size:11px;font-weight:600;color:rgba(255,255,255,.55)}
+#whoopFull .wf-c i{font-style:normal;font-size:11px;color:rgba(255,255,255,.5)}
+#whoopFull .wf-n{margin:8px 2px 0;font-size:12px;color:rgba(255,255,255,.5)}
+</style>
 </head>
 <body>
 <div class="v-page">
@@ -27,6 +46,7 @@
     <section class="v-card v-c7"><h3>Hoy</h3><div id="now"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c12"><h3>Últimos 10 días</h3><div class="v-scroll" id="tbl"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c12"><h3>HRV (ms)</h3><div id="spark"></div></section>
+    <section class="v-card v-c12"><h3>Todo lo que da WHOOP</h3><div id="whoopFull"></div></section>
   </div>
 </div>
 <script>
@@ -62,7 +82,7 @@
   V.whenReady(function () {
     paintCheck();
     V.whoopDays(12).then(function (days) {
-      if (!days || !days.length) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">Conecta WHOOP en Salud para ver tus datos.</div>'; $('spark').innerHTML = ''; return; }
+      if (!days || !days.length) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">Conecta WHOOP abajo para ver tus datos.</div>'; $('spark').innerHTML = ''; return; }
       var rows = days.slice(0, 10), t = rows.filter(function (r) { return r.rec != null; })[0];
       if (t) { var z = V.zone(t.rec); $('now').innerHTML = '<div class="v-ringrow">' + V.ring(t.rec, 170, z.c) + '<div class="v-hoyr"><b style="font:700 24px Inter">' + z.t + '</b>' + stats(t) + '</div></div>'; }
       $('tbl').innerHTML = '<table class="v-t"><thead><tr><th>Día</th><th>Sueño</th><th>Calidad</th><th>Recuperación</th><th>HRV</th><th>FC reposo</th></tr></thead><tbody>' + rows.map(function (r) {
@@ -74,5 +94,6 @@
   });
 })();
 </script>
+<script src="whoop-panel.js"></script>
 </body>
 </html>

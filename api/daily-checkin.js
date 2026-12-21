@@ -170,7 +170,7 @@ export default async function handler(req, res) {
     const sendRes = await fetch(SEND_NOTIFICATION_URL + '&secret=' + encodeURIComponent(process.env.DASHBOARD_SECRET), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Row', body: message, url: '/health.html?openChat=1' }),
+      body: JSON.stringify({ title: 'Row', body: message, url: '/hoy.html?openChat=1' }),
     });
     // Previously: await sendRes.json().catch(() => ({})) — if send-notification
     // ever crashed instead of returning JSON (e.g. an uncaught throw), this
