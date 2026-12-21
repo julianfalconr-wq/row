@@ -183,6 +183,7 @@
     'app lock': 'Bloqueo de la app', 'change pin': 'Cambiar PIN', 'saved ✓': 'Guardado ✓'
   });
   Object.assign(D, {
+    'push': 'Empuje', 'pull': 'Jalón', 'legs': 'Piernas', 'explosive': 'Explosivo', 'full body': 'Cuerpo completo', 'remove': 'Quitar', 'auto': 'Auto',
     'rest': 'Descanso', 'easy': 'Fácil', 'interval': 'Intervalos', 'long': 'Largo', 'brick': 'Brick', 'week': 'Semana', 'easy merged': 'fácil combinado',
     '+ add a second session': '+ Añadir una segunda sesión', 'long run cap': 'Tope de carrera larga',
     '+ add a date-range override': '+ Añadir un cambio por rango de fechas',
