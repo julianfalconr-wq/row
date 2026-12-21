@@ -62,11 +62,12 @@
     paintStatic();
     V.whoopDays(3).then(function (days) {
       var l = (days || []).filter(function (d) { return d.rec != null; })[0];
+      var tryS = function (n) { V.whoopStrain().then(function (v) { var e = $('wstrain'); if (v != null) { if (e) e.textContent = v; } else if (n < 2) setTimeout(function () { tryS(n + 1); }, 1500); }).catch(function () {}); };
+      setTimeout(function () { tryS(0); }, 400);
       if (!l) { $('wrec').textContent = 'Aún no hay recuperación de hoy.'; return; }
       var z = V.zone(l.rec), sl = (days.filter(function (d) { return d.sleepH != null; })[0]) || {};
       $('wrec').innerHTML = '<div class="wrow">' + V.ring(l.rec, 92, z.c) + '<div><b style="font:700 17px Inter">' + z.t + '</b><div class="wst" style="margin-top:8px"><div><b>' + (l.hrv != null ? l.hrv : '—') + '</b>HRV ms</div><div><b>' + (sl.sleepH != null ? sl.sleepH : '—') + '</b>Sueño h</div><div><b id="wstrain">—</b>Strain</div></div></div></div>';
     }).catch(function () { $('wrec').textContent = 'WHOOP no disponible.'; });
-    V.whoopStrain().then(function (v) { var e = $('wstrain'); if (e) e.textContent = v != null ? v : '—'; }).catch(function () {});
     V.rhythm().then(function (rh) {
       var items = rh ? (rh[V.DAYS[V.todayIdx()]] || []).filter(function (x) { return x.discipline !== 'rest'; }) : [];
       $('wses').innerHTML = items.length ? items.map(function (it) {
