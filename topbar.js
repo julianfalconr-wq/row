@@ -597,7 +597,7 @@ body {
   const topbarHtml = `
 <header class="topbar" id="topbar" role="navigation" aria-label="Quick actions">
   <div class="topbar-water-wrap">
-    <a href="health.html#water" class="topbar-water-pill" id="topbarWater" aria-label="Water progress">
+    <a href="nutricion.html#water" class="topbar-water-pill" id="topbarWater" aria-label="Water progress">
       <span class="topbar-pill-dot"></span>
       <span class="topbar-pill-count" id="topbarWaterCount">0/0</span>
     </a>
@@ -627,9 +627,6 @@ body {
   </a>
   <a href="gym.html" class="bottombar-tab" data-page="training">
     <i data-lucide="dumbbell" class="bottombar-tab-icon"></i><span>Entreno</span>
-  </a>
-  <a href="health.html" class="bottombar-tab desk-only" data-page="health">
-    <i data-lucide="pill" class="bottombar-tab-icon"></i><span>Salud</span>
   </a>
   <a href="habits.html" class="bottombar-tab desk-only" data-page="habits">
     <i data-lucide="list-checks" class="bottombar-tab-icon"></i><span>Hábitos</span>
@@ -1002,8 +999,7 @@ body {
     };
   }
   async function pushWaterMergedToSupabase(localWater) {
-    if (window.location.pathname.endsWith('/health.html') ||
-        window.location.pathname.endsWith('health.html')) return;
+    if (/(health|nutricion)\.html$/.test(window.location.pathname)) return;
     if (!window.supabase || !TOPBAR_SUPABASE_URL || !TOPBAR_SUPABASE_KEY) return;
     if (TOPBAR_SUPABASE_URL.indexOf('PASTE-') === 0) return;
     try {
@@ -1040,7 +1036,7 @@ body {
   async function pullWaterFromSupabase() {
     if (waterPullInFlight) return;
     // health.html owns po_water_v1's own cloud sync (same guard as pushWaterMergedToSupabase).
-    if (window.location.pathname.endsWith('health.html')) return;
+    if (/(health|nutricion)\.html$/.test(window.location.pathname)) return;
     if (!window.supabase || !TOPBAR_SUPABASE_URL || !TOPBAR_SUPABASE_KEY) return;
     if (TOPBAR_SUPABASE_URL.indexOf('PASTE-') === 0) return;
     waterPullInFlight = true;
