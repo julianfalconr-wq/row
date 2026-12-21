@@ -381,6 +381,7 @@
 // =============================================================
 
 import { fetchGarminActivities, GarminError } from '../lib/garmin.js';
+import { readAppState, openJSON } from '../lib/server-store.js';
 
 const ALLOWED_KEYS = ['gym', 'finance', 'dailystack'];
 const MAX_BODY_CHARS = 20000; // generous ceiling for a "summary" — guards against accidental raw dumps
@@ -823,6 +824,29 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
 
   const resource = req.query && req.query.resource;
+
+  // GET /api/sync-state?resource=daily-summary
+  //   (auth: x-dashboard-secret header)
+  // The visual summary Claude saves each morning (set_daily_summary in
+  // api/mcp.js). It is stored ENCRYPTED in app_state (that table is readable
+  // with the public key), so it is decrypted here, only for the secret holder.
+  if (resource === 'daily-summary') {
+    if (!checkAuth(req, res)) return;
+    if (req.method !== 'GET') return res.status(405).json({ error: 'method not allowed' });
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) {
+      return res.status(500).json({ error: 'missing SUPABASE_URL / SUPABASE_SERVICE_KEY' });
+    }
+    try {
+      const row = await readAppState('coach_summary_v1');
+      const d = row && row.data;
+      const summary = d && d.sealed ? openJSON(d.sealed) : null;
+      if (!summary) return res.status(200).json({ ok: true, summary: null });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, date: d.date || null, writtenAt: d.writtenAt || null, summary });
+    } catch (e) {
+      return res.status(500).json({ error: 'summary_unexpected' });
+    }
+  }
 
   // GET /api/sync-state?resource=garmin-activities&from=YYYY-MM-DD&to=YYYY-MM-DD
   //   (auth: x-dashboard-secret header, same as every other resource)

@@ -12,14 +12,16 @@
 // Julián in his own browser (Claude never sees it). Codes and tokens
 // are HMAC-signed blobs (lib/server-store.js, ROW_SERVER_KEY); the only
 // state kept is the current refresh-token id per client, for rotation.
-// The ONLY write is set_daily_recommendation: one short text for today,
-// stored under the app_state key coach_rec_v1. Nothing else can be written.
+// The ONLY writes are set_daily_recommendation (one short text for today,
+// app_state key coach_rec_v1) and set_daily_summary (the visual summary
+// shown by resumen.html, stored ENCRYPTED under coach_summary_v1 because
+// app_state is readable with the public key). Nothing else can be written.
 //
 // Env: ROW_SERVER_KEY, DASHBOARD_SECRET, SUPABASE_URL,
 // SUPABASE_SERVICE_KEY, GARMIN_PERSONAL_API_KEY, WHOOP_* (see libs).
 // =============================================================
 import crypto from 'node:crypto';
-import { signBlob, verifyBlob, readAppState, writeAppState, hasServerKey } from '../lib/server-store.js';
+import { signBlob, verifyBlob, readAppState, writeAppState, hasServerKey, sealJSON } from '../lib/server-store.js';
 import { buildDailyBrief, DEFAULT_TZ, addDays } from '../lib/day-brief.js';
 import { whoopDays } from '../lib/whoop-server.js';
 
@@ -233,6 +235,21 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: 'set_daily_summary',
+    title: 'Guardar el resumen visual en Row',
+    description: 'Saves the data of the daily visual summary (the same JSON used to draw the "Plan del día" image) so Row can show it on its Resumen screen. Only this summary is written; nothing else in Row changes. Pass the object as it is: date_label, race_label, title, stats[], today_title, today_note, timeline[], ayer{}, comida{}, week{}, habits[], ojo. Max ~20 KB.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        summary: { type: 'object', description: 'The summary object (same keys as the image data).' },
+        date: { type: 'string', description: 'Day it describes, YYYY-MM-DD. Default: today in his time zone.' },
+      },
+      required: ['summary'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ];
 
 async function internalGet(origin, p) {
@@ -322,6 +339,25 @@ async function setRecommendation(args) {
   return { ok: true, date, saved: true };
 }
 
+export const SUMMARY_KEY = 'coach_summary_v1';
+const SUMMARY_MAX_CHARS = 20000;
+async function setSummary(args) {
+  let s = args.summary;
+  if (typeof s === 'string') { try { s = JSON.parse(s); } catch (e) { s = null; } }
+  if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('summary must be an object');
+  if (!Array.isArray(s.stats) || !s.stats.length || s.stats.length > 8) throw new Error('summary.stats must be a list of 1 to 8 cards');
+  if (!Array.isArray(s.timeline) || s.timeline.length > 16) throw new Error('summary.timeline must be a list of at most 16 rows');
+  if (s.habits != null && (!Array.isArray(s.habits) || s.habits.length > 30)) throw new Error('summary.habits must be a list of at most 30');
+  if (typeof s.ojo !== 'string' && s.ojo != null) throw new Error('summary.ojo must be text');
+  const json = JSON.stringify(s);
+  if (json.length > SUMMARY_MAX_CHARS) throw new Error('summary too long (max ' + SUMMARY_MAX_CHARS + ' characters)');
+  if (args.date && !DATE_RE.test(args.date)) throw new Error('date must be YYYY-MM-DD');
+  if (!hasServerKey()) throw new Error('server key not configured');
+  const date = args.date || new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TZ }).format(new Date());
+  await writeAppState(SUMMARY_KEY, { date, writtenAt: new Date().toISOString(), by: 'claude', sealed: sealJSON(JSON.parse(json)) });
+  return { ok: true, date, saved: true };
+}
+
 async function callTool(origin, name, args) {
   args = args || {};
   if (name === 'get_daily_brief') {
@@ -330,10 +366,11 @@ async function callTool(origin, name, args) {
   }
   if (name === 'get_row_data') return readResource(origin, args);
   if (name === 'set_daily_recommendation') return setRecommendation(args);
+  if (name === 'set_daily_summary') return setSummary(args);
   throw new Error('unknown tool ' + name);
 }
 
-const INSTRUCTIONS = 'Row is Julián Falcón\'s personal training/health dashboard (triathlete, 16, Mexico City). This connector is read-only except set_daily_recommendation, which writes today\'s coach recommendation shown on Row\'s Hoy page (Spanish, short, direct). For a morning message call get_daily_brief; use get_row_data for details. Dates are YYYY-MM-DD in America/Mexico_City.';
+const INSTRUCTIONS = 'Row is Julián Falcón\'s personal training/health dashboard (triathlete, 16, Mexico City). This connector is read-only except set_daily_recommendation (today\'s coach recommendation shown on Row\'s Hoy page, Spanish, short, direct) and set_daily_summary (the data of the daily visual summary shown on Row\'s Resumen screen). For a morning message call get_daily_brief; use get_row_data for details. Dates are YYYY-MM-DD in America/Mexico_City.';
 
 async function rpc(origin, msg) {
   const id = msg.id;

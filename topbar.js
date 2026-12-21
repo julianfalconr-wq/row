@@ -737,6 +737,7 @@ body {
     if (p.endsWith('trends.html')) return 'trends';
     if (p.endsWith('nutricion.html')) return 'nutricion';
     if (p.endsWith('main.html') || p.endsWith('hoy.html')) return p.endsWith('hoy.html') ? 'hoy' : 'main';
+    if (p.endsWith('resumen.html')) return 'hoy';
     if (p.endsWith('semana.html')) return 'semana';
     if (p.endsWith('rendimiento.html')) return 'rendimiento';
     if (p.endsWith('recuperacion.html')) return 'recuperacion';
