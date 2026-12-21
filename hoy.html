@@ -149,8 +149,10 @@
     var when = '';
     try { when = new Date(r.writtenAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Mexico_City' }); } catch (e) {}
     c.hidden = false;
+    // Corto por defecto: título + primer párrafo; el resto queda detrás de "Ver detalle".
+    var ps = r.text.split(/\n{2,}/).map(function (p) { return '<p>' + V.esc(p).replace(/\n/g, '<br>') + '</p>'; });
     $('recBody').innerHTML = (r.headline ? '<div class="v-rec-h">' + V.esc(r.headline) + '</div>' : '') +
-      r.text.split(/\n{2,}/).map(function (p) { return '<p>' + V.esc(p).replace(/\n/g, '<br>') + '</p>'; }).join('') +
+      ps[0] + (ps.length > 1 ? '<details class="v-rec-more"><summary>Ver detalle</summary>' + ps.slice(1).join('') + '</details>' : '') +
       '<div class="v-rec-f">Escrita por Claude' + (when ? ' · ' + when : '') + '</div>';
   }
   function loadRec() {
