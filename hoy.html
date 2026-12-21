@@ -31,6 +31,7 @@
     <section class="v-card v-c7"><h3>Tu semana</h3><div id="week"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c5"><h3>Tareas del día <small id="tasksCount" class="v-h3s"></small></h3><div id="tasks"></div></section>
     <section class="v-card v-c12" id="agenda"><h3>Agenda <small class="v-h3s">Google Calendar · hoy y mañana</small></h3><div id="agBody"><div class="v-empty">Cargando…</div></div></section>
+    <section class="v-card v-c12" id="sick"><h3>Salud</h3><div id="sickBody"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c12" id="vac"><h3>Modo vacaciones</h3><div id="vacBody"></div></section>
   </div>
 </div>
@@ -246,6 +247,37 @@
       }
     } catch (e) {}
   })();
+})();
+</script>
+<script>
+(function () {
+  // Interruptor "Estoy enfermo": crea una restricción activa (scope "enfermo") que get_daily_brief entrega a las tareas del coach.
+  var $ = function (id) { return document.getElementById(id); };
+  var TEXT = 'ENFERMO: descanso total. No entrenar ni proponer intervalos o sesiones hasta que se quite esta restricción; solo descanso, sueño, agua y comida completa.';
+  function H() { return { 'Content-Type': 'application/json', 'x-dashboard-secret': V.secret() }; }
+  function btn(id, label, strong) { return '<button id="' + id + '" style="padding:12px 18px;border-radius:14px;border:' + (strong ? '0;background:linear-gradient(180deg,#F2C94C,#C9A23A);color:#1a1405' : '1px solid rgba(255,255,255,.25);background:transparent;color:inherit') + ';font:700 15px var(--font);cursor:pointer">' + label + '</button>'; }
+  function paint(active) {
+    if (active) {
+      $('sickBody').innerHTML = '<div style="font:700 16px var(--font);margin-bottom:6px">Modo enfermo activo</div><div class="v-muted" style="margin-bottom:12px">Hasta el ' + V.esc(active.ends_on.slice(8) + '/' + active.ends_on.slice(5, 7)) + '. Tu coach no te va a proponer entrenar. Si sigues mal después, vuelve a activarlo.</div>' + btn('sickOff', 'Ya me siento bien', true);
+      $('sickOff').onclick = function () { this.disabled = true; call({ resource: 'restrictions', action: 'end', id: active.id }); };
+    } else {
+      $('sickBody').innerHTML = '<div class="v-muted" style="margin-bottom:12px">Si estás enfermo, actívalo y tu coach propone descanso en vez de entreno durante 3 días.</div>' + btn('sickOn', 'Estoy enfermo', false);
+      $('sickOn').onclick = function () { this.disabled = true; var t = V.dayKey(); call({ resource: 'restrictions', action: 'create', restriction: { text: TEXT, scope: 'enfermo', starts_on: t, ends_on: V.addDays(t, 2) } }); };
+    }
+  }
+  function call(body) {
+    fetch('/api/sync-state?resource=restrictions', { method: 'POST', headers: H(), body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw 0; load(); })
+      .catch(function () { $('sickBody').innerHTML = '<div class="v-empty">No se pudo guardar. Intenta de nuevo.</div>'; });
+  }
+  function load() {
+    if (!V.secret()) { $('sickBody').innerHTML = '<div class="v-empty">Conecta este dispositivo en cronometer.html para usar esto.</div>'; return; }
+    fetch('/api/sync-state?resource=restrictions&asOf=' + V.dayKey(), { headers: H() }).then(function (r) { return r.json(); }).then(function (j) {
+      var a = ((j && j.restrictions) || []).filter(function (x) { return x.scope === 'enfermo'; })[0];
+      paint(a || null);
+    }).catch(function () { $('sickBody').innerHTML = '<div class="v-empty">Sin conexión.</div>'; });
+  }
+  V.whenReady(load);
 })();
 </script>
 </body>
