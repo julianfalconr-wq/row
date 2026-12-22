@@ -15,6 +15,7 @@
 <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
 <script src="topbar.js" defer></script>
 <script src="vo2-core.js"></script>
+<script src="plan-engine.js"></script>
 <link rel="stylesheet" href="vo2-pages.css">
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
 <link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
@@ -74,6 +75,29 @@
     V.icons();
   }
 
+  // "Mandar al reloj": crea los trotes de hoy/mañana en Intervals.icu; Intervals los sube a Garmin (necesita Garmin enlazado allí).
+  function paintWatch(rh) {
+    var box = $('watchBox'); if (!box || !V.secret() || !window.PlanEngine) return;
+    var ctx = { rec: latest ? latest.rec : null }, idx = V.todayIdx(), opts = [];
+    [0, 1].forEach(function (off) {
+      if (idx + off > 6) return;
+      var day = (rh[V.DAYS[idx + off]] || []).map(function (it) { return PlanEngine.watch(it, ctx); }).filter(Boolean);
+      if (day.length) opts.push({ off: off, label: off ? 'Mandar el trote de mañana al reloj' : 'Mandar el trote de hoy al reloj', ws: day });
+    });
+    if (!opts.length) return;
+    box.innerHTML = opts.map(function (o, i) { return '<button class="v-btn" data-w="' + i + '" style="margin:0 8px 8px 0">' + o.label + '</button>'; }).join('') + '<div class="v-muted" id="watchMsg" style="font-size:13px"></div>';
+    box.onclick = function (e) {
+      var b = e.target.closest('button[data-w]'); if (!b) return;
+      var o = opts[+b.dataset.w], date = V.addDays(todayKey, o.off), msg = $('watchMsg'); b.disabled = true; msg.textContent = 'Enviando…';
+      var body = { workouts: o.ws.map(function (w, j) { return { date: date, name: w.name, text: w.text, type: w.type, external_id: 'row:' + date + ':run:' + j }; }) };
+      fetch('/api/sync-state?resource=intervals-push', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-dashboard-secret': V.secret() }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json(); }).then(function (j) {
+          if (!j || !j.ok) throw new Error(j && j.error || 'error');
+          msg.textContent = 'Enviado. Sincroniza tu Garmin en la app y aparecerá en el reloj.'; b.textContent = 'Enviado ✓';
+        }).catch(function (err) { b.disabled = false; msg.textContent = /not_connected/.test(String(err.message)) ? 'Conecta Intervals primero (Rendimiento).' : 'No se pudo enviar. Intenta de nuevo.'; });
+    };
+  }
+
   function paintSessions(rh) {
     var el = $('ses');
     if (!rh) { el.innerHTML = '<div class="v-empty">Sin conexión al plan todavía (abre Row desde tu dominio principal).</div>'; return; }
@@ -85,8 +109,9 @@
       var m = V.DISC[it.discipline] || ['Sesión', 'activity', '#fff'];
       var sub = [V.KIND[it.kind] || '', it.km ? it.km + ' km' : ''].filter(Boolean).join(' · ');
       return '<div class="v-ses"><div class="v-ico" style="color:' + m[2] + '"><i data-lucide="' + m[1] + '" style="width:22px;height:22px"></i></div><div><b>' + m[0] + (sub ? ' · ' + sub : '') + '</b><span>' + V.esc(it.note || '') + '</span></div><button class="v-btn ' + (d[i] ? 'done' : '') + '" data-i="' + i + '" data-n="' + m[0] + '">' + (d[i] ? 'Hecho ✓' : 'Terminé') + '</button></div>';
-    }).join('');
+    }).join('') + '<div id="watchBox" style="margin-top:12px"></div>';
     V.icons();
+    paintWatch(rh);
     el.onclick = function (e) {
       var b = e.target.closest('button[data-i]'); if (!b || b.classList.contains('done')) return;
       V.openRpe(b.dataset.n, function (r) {

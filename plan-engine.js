@@ -242,6 +242,39 @@
     return { why: why, rows: rows, table: false, tips: tips, meta: '~' + mins + ' min', title: name };
   }
 
+  /* ---------- AL RELOJ (texto para el calendario de Intervals.icu -> Garmin) ----------
+     Intervals no acepta bpm absolutos: los trotes van con ritmo (/km). Solo carrera. */
+  var KIND_ES = { easy: 'Trote facil', interval: 'Intervalos', pace: 'Ritmo sostenido', long: 'Largo facil' };
+  function P(a, b) { return a + '/km-' + b + '/km Pace'; }
+  function watch(it, ctx) {
+    if (!it || it.discipline !== 'run') return null;
+    var l = level(ctx || {}), k = it.kind, km = it.km || 0, L = [], mins, easy = P('5:50', '6:15'), slow = P('6:30', '7:30');
+    if ((k === 'interval' || k === 'pace') && l !== 'r') {
+      if (k === 'interval') {
+        var reps = l === 'g' ? 8 : 6;
+        L.push('- Calentamiento 12m ' + easy, reps + 'x', '- Fuerte 1m ' + P('4:00', '4:15'), '- Suave 1m ' + slow, '- Enfriamiento 10m ' + slow);
+        mins = 12 + reps * 2 + 10;
+      } else {
+        var blocks = l === 'g' ? 2 : 1;
+        L.push('- Calentamiento 12m ' + easy);
+        if (blocks > 1) L.push(blocks + 'x', '- Bloque 10m ' + P('4:40', '4:55'), '- Suave 3m ' + slow);
+        else L.push('- Bloque 10m ' + P('4:40', '4:55'));
+        L.push('- Enfriamiento 10m ' + slow);
+        mins = 12 + blocks * 10 + (blocks - 1) * 3 + 10;
+      }
+    } else if (k === 'long') {
+      var dur = km ? Math.round(km * 6) : 60;
+      L.push('- Inicio 10m ' + P('6:10', '6:25'), '- Largo ' + (dur - 20) + 'm ' + (l === 'g' ? P('5:45', '6:00') : P('6:00', '6:20')), '- Cierre 10m ' + slow);
+      mins = dur;
+    } else {
+      var d = km ? Math.round(km * 6.1) : 30;
+      L.push('- Calentamiento 5m ' + slow, '- Trote ' + (d - 8) + 'm ' + easy, '- Enfriamiento 3m ' + slow);
+      mins = d;
+    }
+    var kindName = (l === 'r' && (k === 'interval' || k === 'pace')) ? 'easy' : k;
+    return { name: ('Row - ' + (KIND_ES[kindName] || 'Trote') + (km ? ' ' + km + ' km' : '')).slice(0, 80), type: 'Run', text: L.join('\n'), minutes: mins };
+  }
+
   window.PlanEngine = {
     build: function (it, ctx) {
       var f = it.discipline === 'run' ? run : it.discipline === 'swim' ? swim : it.discipline === 'bike' ? bike : it.discipline === 'strength' ? strength : null;
@@ -249,6 +282,7 @@
       return f(it, ctx || {});
     },
     isHard: isHard,
+    watch: watch,
     ORDER: ['run', 'swim', 'bike', 'strength']
   };
 })();
