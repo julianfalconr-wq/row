@@ -891,6 +891,47 @@ export default async function handler(req, res) {
     }
   }
 
+  // POST /api/sync-state?resource=intervals-push  {workouts:[{date,name,text,type,external_id}]}
+  //   Crea/actualiza entrenos planeados en el calendario de Intervals.icu (upsert por external_id);
+  //   Intervals los manda al reloj Garmin si el usuario enlazó Garmin allí. Devuelve lo que Intervals entendió.
+  if (resource === 'intervals-push') {
+    if (!checkAuth(req, res)) return;
+    if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY || !hasServerKey()) return res.status(500).json({ error: 'server_not_configured' });
+    try {
+      let body = req.body;
+      if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+      const list = body && Array.isArray(body.workouts) ? body.workouts : [];
+      if (!list.length || list.length > 7) return res.status(400).json({ error: 'workouts must have 1-7 items' });
+      const events = [];
+      for (const w of list) {
+        const ok = w && DATE_RE.test(w.date || '') && typeof w.name === 'string' && w.name.length > 0 && w.name.length <= 80
+          && typeof w.text === 'string' && w.text.length > 0 && w.text.length <= 2000
+          && ['Run', 'Swim', 'Ride'].indexOf(w.type) >= 0 && typeof w.external_id === 'string' && /^[A-Za-z0-9:_-]{1,64}$/.test(w.external_id);
+        if (!ok) return res.status(400).json({ error: 'workout_invalid' });
+        events.push({ category: 'WORKOUT', start_date_local: w.date + 'T00:00:00', type: w.type, name: w.name, description: w.text, external_id: w.external_id });
+      }
+      const row = await readAppState('intervals_key_v1');
+      const stored = row && row.data && row.data.sealed ? openJSON(row.data.sealed) : null;
+      if (!stored || !stored.key) return res.status(200).json({ ok: false, error: 'intervals_not_connected' });
+      const r = await fetch('https://intervals.icu/api/v1/athlete/0/events/bulk?upsert=true', {
+        method: 'POST',
+        headers: { Authorization: 'Basic ' + Buffer.from('API_KEY:' + stored.key).toString('base64'), 'Content-Type': 'application/json' },
+        body: JSON.stringify(events),
+      });
+      if (!r.ok) return res.status(200).json({ ok: false, error: 'intervals_' + r.status });
+      const out = await r.json();
+      const created = (Array.isArray(out) ? out : []).map((e) => ({
+        id: e.id, date: String(e.start_date_local || '').slice(0, 10), name: e.name || '',
+        seconds: e.moving_time || null, steps: e.workout_doc && Array.isArray(e.workout_doc.steps) ? e.workout_doc.steps.length : 0,
+      }));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, events: created });
+    } catch (e) {
+      return res.status(500).json({ error: 'intervals_push_unexpected' });
+    }
+  }
+
   // GET /api/sync-state?resource=garmin-activities&from=YYYY-MM-DD&to=YYYY-MM-DD
   //   (auth: x-dashboard-secret header, same as every other resource)
   // Read-only view of the user's own Garmin Connect activities through Garmin's
