@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="row-ui.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="daylib.js"></script>
+<script src="score-lib.js"></script>
 <script src="sync.js" defer></script>
 <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
 <script src="topbar.js" defer></script>
@@ -27,7 +28,10 @@
 .rs h1{font-size:clamp(34px,7vw,64px);font-weight:800;letter-spacing:-1.5px;line-height:1.02;margin:6px 0 20px;color:#fff}
 .rs-row{display:grid;gap:14px;margin-bottom:14px}
 .rs-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-.rs-four{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.rs-four{grid-template-columns:minmax(0,1fr)}
+@media(min-width:640px){.rs-four{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"hoy hoy" "ayer comida" "dias dias"}
+.rs-four>:nth-child(1){grid-area:hoy}.rs-four>:nth-child(2){grid-area:ayer}.rs-four>:nth-child(3){grid-area:comida}.rs-four>:nth-child(4){grid-area:dias}}
+@media(min-width:940px){.rs-four{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"hoy ayer comida" "hoy dias dias"}}
 .rs-card{background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 14px 30px rgba(0,0,0,.35);border-radius:22px;padding:18px 18px;min-width:0}
 .rs-stat .l{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:1.2px;text-transform:uppercase}
 .rs-stat .v{font-size:clamp(34px,6vw,52px);font-weight:800;line-height:1.05;margin-top:6px}
@@ -60,6 +64,21 @@
 .rs-hb.done .c{background:var(--gold);border-color:var(--gold)}
 .rs-hb.done .nm{text-decoration:line-through;color:var(--mut)}
 .rs-hb.done .n{color:var(--gold)}
+button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+.rs-hb.done{background:rgba(155,224,74,.16);border-color:rgba(155,224,74,.45)}
+.rs-hb.done .c{background:#9be04a;border-color:#9be04a}
+.rs-hb.done .n{color:#9be04a}
+.rs-hb.pend{background:rgba(255,111,165,.10);border-color:rgba(255,111,165,.40)}
+.rs-hb.pend .c{border-color:rgba(255,111,165,.75)}
+.rs-hb.part{background:rgba(245,192,46,.14);border-color:rgba(245,192,46,.45)}
+.rs-hb.part .c{border-color:#f5c02e;color:#f5c02e}
+.rs-hb.fail{background:rgba(255,80,80,.16);border-color:rgba(255,80,80,.55)}
+.rs-hb.fail .c{background:#ff6b6b;border-color:#ff6b6b}
+.rs-hb.auto{opacity:.55;cursor:default}
+.rs-tabs{display:flex;gap:8px;margin-bottom:12px}
+.rs-tabs button{font:800 13px 'Inter',sans-serif;padding:8px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
+.rs-tabs button.on{background:var(--gold);border-color:var(--gold);color:#1a1409}
+.rs-hlg{font-size:12px;color:var(--mut);margin-top:12px;line-height:1.4}
 .rs-ojo{background:linear-gradient(135deg,#f3d77a,#c89a30);color:#1a1409;border-radius:22px;padding:18px 20px;font-size:clamp(16px,2.6vw,20px);font-weight:800;box-shadow:0 14px 30px rgba(0,0,0,.35);margin-bottom:14px}
 .rs-note{font-size:12px;color:var(--mut);margin:0 0 12px}
 .rs-note.warn{color:#f1d98a}
@@ -89,6 +108,99 @@
   function sec(inner) { return '<div class="rs-sec"><div class="rs-bar"></div><div class="rs-card">' + inner + '</div></div>'; }
   function head(t, s) { return '<div class="rs-h">' + esc(t) + ' <span>' + esc(s || '') + '</span></div>'; }
 
+  // ---------- Hábitos en vivo: marcar ayer u hoy ----------
+  // Lee y escribe daily_habits (lo mismo que habits.html). Cada toque relee el
+  // día y cambia solo ese hábito, para no pisar lo demás.
+  var HB = { cfg: null, days: {}, off: 1, err: '', msg: '' };
+  var queue = Promise.resolve();
+
+  function addDay(key, n) { var d = new Date(key + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function monday(key) { var w = new Date(key + 'T12:00:00Z').getUTCDay(); return addDay(key, w === 0 ? -6 : 1 - w); }
+  function api(q, body) {
+    var opt = { headers: { 'x-dashboard-secret': V.secret() }, cache: 'no-store' };
+    if (body) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch('/api/sync-state?' + q, opt).then(function (r) {
+      return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error('api'); return j; });
+    });
+  }
+  function viewKey() { return addDay(DayLib.effectiveDateKey(), -HB.off); }
+  function isQuit(h) { return !!(h.advanced && (h.advanced.zeroTolerance || h.advanced.weeklyCap)); }
+  function isAuto(h) { return !!(h.advanced && h.advanced.autoThreshold); }
+  // 'done' | 'part' | 'fail' | 'pend' | 'na' | 'auto'
+  function stateOf(h, e) {
+    if (isAuto(h)) return 'auto';
+    if (!e) return 'pend';
+    if (e.na === true) return 'na';
+    var v = Number(e.value) || 0;
+    if (isQuit(h)) return v > 0 ? 'fail' : 'done';
+    if (v >= (Number(h.dailyGoal) || 1)) return 'done';
+    return v > 0 ? 'part' : 'pend';
+  }
+  // Siguiente valor al tocar; null = quitar la marca.
+  function nextEntry(h, e) {
+    var has = e && e.na !== true, v = has ? Number(e.value) || 0 : 0;
+    if (isQuit(h)) return !has ? { value: 0 } : v > 0 ? null : { value: 1 };
+    var g = Number(h.dailyGoal) || 1;
+    return v >= g ? null : { value: v + 1 };
+  }
+
+  function drawHabits() {
+    var box = document.getElementById('rs-habits');
+    if (!box) return;
+    if (HB.err) { box.innerHTML = sec(head('Hábitos') + '<div class="rs-empty">' + esc(HB.err) + '</div>'); return; }
+    if (!HB.cfg) { box.innerHTML = sec(head('Hábitos') + '<div class="rs-empty">Cargando hábitos…</div>'); return; }
+    var key = viewKey(), entries = HB.days[key] || {};
+    var score = ScoreLib.scoreManualHabitsForDate(HB.cfg, HB.days, key, monday(key));
+    var done = 0, total = 0;
+    var items = HB.cfg.habits.map(function (h) {
+      var e = entries[h.id], st = stateOf(h, e), g = Number(h.dailyGoal) || 1;
+      if (st !== 'auto' && st !== 'na') { total++; if (st === 'done') done++; }
+      var mark = st === 'done' ? '✓' : st === 'fail' ? '✕' : st === 'part' ? String(Number(e.value)) : '';
+      var side = st === 'auto' ? 'auto' : st === 'na' ? 'N/A' : st === 'fail' ? 'fallado' : isQuit(h) ? (st === 'done' ? 'cumplido' : 'sin marcar') : ((e && Number(e.value)) || 0) + '/' + g;
+      return '<button type="button" class="rs-hb ' + st + '" data-id="' + esc(h.id) + '"' + (st === 'auto' ? ' disabled' : '') + ' aria-label="' + esc(h.name + ': ' + side) + '"><span class="c">' + mark + '</span><span class="nm">' + esc(h.name) + '</span><span class="n">' + esc(side) + '<br>+' + esc(h.points) + '</span></button>';
+    }).join('');
+    var tabs = '<div class="rs-tabs"><button type="button" data-off="1"' + (HB.off === 1 ? ' class="on"' : '') + '>Ayer</button><button type="button" data-off="0"' + (HB.off === 0 ? ' class="on"' : '') + '>Hoy</button></div>';
+    box.innerHTML = sec(head('Hábitos', done + ' de ' + total + ' · ' + Math.round(score.earned) + ' pts') + tabs +
+      (HB.msg ? '<p class="rs-note warn">' + esc(HB.msg) + '</p>' : '') +
+      '<div class="rs-hab">' + items + '</div><div class="rs-hlg">Verde: hecho · Rosa: sin marcar · Amarillo: a medias · Rojo: fallado. Toca para marcar; se guarda solo.</div>');
+  }
+
+  function tap(id) {
+    var key = viewKey();
+    var h = HB.cfg.habits.filter(function (x) { return x.id === id; })[0];
+    if (!h || isAuto(h)) return;
+    queue = queue.then(function () {
+      return api('resource=daily-habits&date=' + key).then(function (j) {
+        var entries = j.entries || {}, nx = nextEntry(h, entries[id]);
+        if (nx) entries[id] = nx; else delete entries[id];
+        return api('resource=daily-habits', { resource: 'daily-habits', date: key, entries: entries }).then(function () {
+          HB.days[key] = entries; HB.msg = ''; drawHabits();
+        });
+      }).catch(function () { HB.msg = 'No se guardó. Intenta de nuevo.'; drawHabits(); });
+    });
+  }
+
+  function loadHabits() {
+    var today = DayLib.effectiveDateKey(), yesterday = addDay(today, -1);
+    Promise.all([
+      api('resource=habit-config'),
+      api('resource=daily-habits&from=' + monday(yesterday) + '&to=' + today)
+    ]).then(function (res) {
+      var c = res[0].config;
+      if (!c || !Array.isArray(c.habits) || !c.habits.length) c = ScoreLib.defaultHabitConfig();
+      HB.cfg = { habits: c.habits.map(ScoreLib.normalizeHabit) };
+      (res[1].days || []).forEach(function (row) { HB.days[row.date] = row.entries || {}; });
+      drawHabits();
+    }).catch(function () { HB.err = 'No pude leer tus hábitos. Recarga la página.'; drawHabits(); });
+  }
+
+  root.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('#rs-habits button');
+    if (!b) return;
+    if (b.hasAttribute('data-off')) { HB.off = +b.getAttribute('data-off'); HB.msg = ''; drawHabits(); }
+    else tap(b.getAttribute('data-id'));
+  });
+
   function render(res) {
     var s = res.summary, today = (window.V && V.dayKey) ? V.dayKey() : '';
     var h = '';
@@ -117,15 +229,10 @@
     h += sec(head('7 días', wk.range) + '<div class="rs-strip">' + days + '</div><div class="rs-lg">' + legend + '</div>' + '<div class="rs-h" style="margin:16px 0 10px">Semana <span>Garmin</span></div>' + kv(wk.rows));
     h += '</div>';
 
-    var hs = Array.isArray(s.habits) ? s.habits : [], done = 0, pts = 0;
-    var hb = hs.map(function (x) {
-      var g = x.goal == null ? 1 : +x.goal, n = +x.done || 0, ok = g > 0 && n >= g && !x.quit;
-      if (ok) { done++; pts += +x.pts || 0; }
-      return '<div class="rs-hb' + (ok ? ' done' : '') + '"><div class="c">' + (ok ? '✓' : '') + '</div><div class="nm">' + esc(x.name) + '</div><div class="n">' + esc(x.extra || (n + '/' + g)) + '<br>+' + esc(x.pts || 0) + '</div></div>';
-    }).join('');
-    if (hs.length) h += '<div class="rs-row"><div class="rs-sec"><div class="rs-bar"></div><div class="rs-card">' + head('Hábitos', done + ' de ' + hs.length + ' · ' + pts + ' pts') + '<div class="rs-hab">' + hb + '</div></div></div></div>';
+    h += '<div class="rs-row" id="rs-habits"></div>';
     if (s.ojo) h += '<div class="rs-ojo">' + esc(s.ojo) + '</div>';
     root.innerHTML = h;
+    drawHabits();
   }
 
   function empty(msg) { root.innerHTML = '<div class="rs-card"><div class="rs-empty">' + esc(msg) + '</div></div>' + NAV; }
@@ -133,6 +240,7 @@
   function go() {
     var secret = (window.V && V.secret) ? V.secret() : '';
     if (!secret) return root.innerHTML = '<div class="rs-card"><div class="rs-empty">Conecta este dispositivo una vez: abre <a href="cronometer.html" style="color:#F2C94C">esta página</a> y pega la clave del dashboard. Después aquí aparecerá tu resumen.</div></div>' + NAV;
+    loadHabits();
     fetch('/api/sync-state?resource=daily-summary', { headers: { 'x-dashboard-secret': secret }, cache: 'no-store' })
       .then(function (r) { return r.json().catch(function () { return null; }); })
       .then(function (j) {
