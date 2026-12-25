@@ -66,7 +66,8 @@
 .rs-hb.done .n{color:var(--gold)}
 button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
 .rs-hb.done{background:rgba(155,224,74,.16);border-color:rgba(155,224,74,.45)}
-.rs-hb.done .c{background:#9be04a;border-color:#9be04a}
+.rs-hb.done .c{background:#9be04a;border-color:#9be04a;animation:rsPop .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes rsPop{from{transform:scale(.6)}}
 .rs-hb.done .n{color:#9be04a}
 .rs-hb.pend{background:rgba(255,111,165,.10);border-color:rgba(255,111,165,.40)}
 .rs-hb.pend .c{border-color:rgba(255,111,165,.75)}
@@ -78,6 +79,22 @@ button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;wi
 .rs-tabs{display:flex;gap:8px;margin-bottom:12px}
 .rs-tabs button{font:800 13px 'Inter',sans-serif;padding:8px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
 .rs-tabs button.on{background:var(--gold);border-color:var(--gold);color:#1a1409}
+.rs-slot{position:relative;display:flex}
+.rs-hb{position:relative;overflow:hidden;isolation:isolate;transition:transform .15s}
+.rs-hb:active{transform:scale(.97)}
+.rs-hb .fill{position:absolute;inset:0;z-index:-1;transform-origin:left;transform:scaleX(var(--to));animation:rsFill .7s cubic-bezier(.22,1,.36,1) both;background:linear-gradient(90deg,rgba(155,224,74,.14),rgba(155,224,74,.34))}
+@keyframes rsFill{from{transform:scaleX(var(--from))}to{transform:scaleX(var(--to))}}
+.rs-hb.part .fill{background:linear-gradient(90deg,rgba(245,192,46,.14),rgba(245,192,46,.34))}
+.rs-hb.fail .fill{background:linear-gradient(90deg,rgba(255,80,80,.16),rgba(255,80,80,.34))}
+.rs-hb.done,.rs-hb.part,.rs-hb.fail{background:rgba(255,255,255,.06)}
+.rs-hb.keep{background:rgba(255,255,255,.06);border-color:rgba(155,224,74,.45)}
+.rs-hb.keep .c{border-color:#9be04a;color:#9be04a}
+.rs-hb.keep .n{color:#9be04a}
+.rs-hb.fail .nm{text-decoration:line-through;color:var(--mut)}
+.rs-hb.fail .n{color:#ff8a8a}
+.rs-hb.has-minus{padding-right:52px}
+.rs-minus{position:absolute;right:8px;top:50%;margin-top:-18px;width:36px;height:36px;border-radius:11px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:#fff;font:800 20px/1 'Inter',sans-serif;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.rs-hb .fill{animation:none}}
 .rs-hlg{font-size:12px;color:var(--mut);margin-top:12px;line-height:1.4}
 .rs-ojo{background:linear-gradient(135deg,#f3d77a,#c89a30);color:#1a1409;border-radius:22px;padding:18px 20px;font-size:clamp(16px,2.6vw,20px);font-weight:800;box-shadow:0 14px 30px rgba(0,0,0,.35);margin-bottom:14px}
 .rs-note{font-size:12px;color:var(--mut);margin:0 0 12px}
@@ -102,6 +119,18 @@ button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;wi
   var root = document.getElementById('rs');
   var NAV = '<div class="rs-go"><a class="main" href="hoy.html">Ir a Hoy</a><a href="rendimiento.html">Rendimiento</a><a href="semana.html">Plan</a></div>';
 
+  function tween(el, from, to, dec, suf) {
+    if (!el) return;
+    if (from === to || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { el.textContent = to.toFixed(dec) + suf; return; }
+    var t0 = null;
+    requestAnimationFrame(function step(now) {
+      if (t0 === null) t0 = now;
+      var p = Math.min(1, (now - t0) / 900);
+      el.textContent = (from + (to - from) * (1 - Math.pow(1 - p, 3))).toFixed(dec) + suf;
+      if (p < 1) requestAnimationFrame(step);
+    });
+  }
+
   function kv(rows) {
     return '<div class="rs-kv">' + (rows || []).map(function (r) { return '<div>' + esc(r[0]) + '</div><div>' + esc(r[1]) + '</div>'; }).join('') + '</div>';
   }
@@ -124,26 +153,27 @@ button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;wi
     });
   }
   function viewKey() { return addDay(DayLib.effectiveDateKey(), -HB.off); }
-  function isQuit(h) { return !!(h.advanced && (h.advanced.zeroTolerance || h.advanced.weeklyCap)); }
+  function isQuit(h) { return h.buildOrQuit === 'quit' || !!(h.advanced && (h.advanced.zeroTolerance || h.advanced.weeklyCap)); }
   function isAuto(h) { return !!(h.advanced && h.advanced.autoThreshold); }
-  // 'done' | 'part' | 'fail' | 'pend' | 'na' | 'auto'
+  function val(e) { return e && e.na !== true ? Number(e.value) || 0 : 0; }
+  // Evitar: 'keep' (cuenta solo) | 'fail'. Normales: 'done' | 'part' | 'pend' | 'na' | 'auto'.
   function stateOf(h, e) {
     if (isAuto(h)) return 'auto';
-    if (!e) return 'pend';
-    if (e.na === true) return 'na';
-    var v = Number(e.value) || 0;
-    if (isQuit(h)) return v > 0 ? 'fail' : 'done';
-    if (v >= (Number(h.dailyGoal) || 1)) return 'done';
-    return v > 0 ? 'part' : 'pend';
+    if (e && e.na === true) return 'na';
+    if (isQuit(h)) return val(e) > 0 ? 'fail' : 'keep';
+    if (val(e) >= (Number(h.dailyGoal) || 1)) return 'done';
+    return val(e) > 0 ? 'part' : 'pend';
   }
-  // Siguiente valor al tocar; null = quitar la marca.
-  function nextEntry(h, e) {
-    var has = e && e.na !== true, v = has ? Number(e.value) || 0 : 0;
-    if (isQuit(h)) return has && v <= 0 ? null : { value: 0 }; // un toque: cumplido
-    var g = Number(h.dailyGoal) || 1;
-    return v >= g ? null : { value: v + 1 };
+  // Siguiente valor al tocar; null = quitar la marca. d = +1 o -1 (botón "−").
+  function nextEntry(h, e, d) {
+    var v = val(e), g = Number(h.dailyGoal) || 1;
+    if (isQuit(h)) return v > 0 ? null : { value: 1 };
+    if (g <= 1 && d > 0) return v >= 1 ? null : { value: 1 };
+    var n = Math.min(v + d, g + 9);
+    return n > 0 ? { value: n } : null;
   }
 
+  var shown = {}; // avance ya dibujado de cada hábito, para animar desde ahí
   function drawHabits() {
     var box = document.getElementById('rs-habits');
     if (!box) return;
@@ -151,27 +181,38 @@ button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;wi
     if (!HB.cfg) { box.innerHTML = sec(head('Hábitos') + '<div class="rs-empty">Cargando hábitos…</div>'); return; }
     var key = viewKey(), entries = HB.days[key] || {};
     var score = ScoreLib.scoreManualHabitsForDate(HB.cfg, HB.days, key, monday(key));
-    var done = 0, total = 0;
+    var counted = {}; score.breakdown.forEach(function (x) { counted[x.id] = x; });
+    var empty = !Object.keys(entries).some(function (k) { return k.charAt(0) !== '_'; });
+    var pts = score.earned, done = 0, total = 0;
     var items = HB.cfg.habits.map(function (h) {
-      var e = entries[h.id], st = stateOf(h, e), g = Number(h.dailyGoal) || 1;
-      if (st !== 'auto' && st !== 'na') { total++; if (st === 'done') done++; }
-      var mark = st === 'done' ? '✓' : st === 'fail' ? '✕' : st === 'part' ? String(Number(e.value)) : '';
-      var side = st === 'auto' ? 'auto' : st === 'na' ? 'N/A' : st === 'fail' ? 'fallado' : isQuit(h) ? (st === 'done' ? 'cumplido' : 'sin marcar') : ((e && Number(e.value)) || 0) + '/' + g;
-      return '<button type="button" class="rs-hb ' + st + '" data-id="' + esc(h.id) + '"' + (st === 'auto' ? ' disabled' : '') + ' aria-label="' + esc(h.name + ': ' + side) + '"><span class="c">' + mark + '</span><span class="nm">' + esc(h.name) + '</span><span class="n">' + esc(side) + '<br>+' + esc(h.points) + '</span></button>';
+      var e = entries[h.id], st = stateOf(h, e), g = Number(h.dailyGoal) || 1, v = val(e);
+      if (st !== 'auto' && st !== 'na') { total++; if (st === 'done' || st === 'keep') done++; }
+      if (st === 'keep' && empty) pts += h.points;
+      var lost = st === 'fail' && counted[h.id] ? h.points - (counted[h.id].earnedPts || 0) : 0;
+      var mark = st === 'done' || st === 'keep' ? '✓' : st === 'fail' ? '✕' : st === 'part' ? String(v) : '';
+      var side = st === 'auto' ? 'auto' : st === 'na' ? 'N/A' : st === 'keep' ? 'cuenta' : st === 'fail' ? (lost > 0 ? 'lo hice' : 'permitido') : v + '/' + g + (v > g ? ' · extra' : '');
+      var num = st === 'fail' ? (lost > 0 ? '−' + lost : '±0') : '+' + h.points;
+      var fill = st === 'keep' || st === 'done' || st === 'fail' ? 1 : st === 'part' ? v / g : 0;
+      var id = key + h.id, from = shown[id] || 0; shown[id] = fill;
+      var minus = !isQuit(h) && g > 1 && v > 0;
+      return '<div class="rs-slot"><button type="button" class="rs-hb ' + st + (minus ? ' has-minus' : '') + '" data-id="' + esc(h.id) + '"' + (st === 'auto' ? ' disabled' : '') + ' aria-label="' + esc(h.name + ': ' + side) + '"><i class="fill" style="--from:' + from + ';--to:' + fill + '"></i><span class="c">' + mark + '</span><span class="nm">' + esc(h.name) + '</span><span class="n">' + esc(side) + '<br>' + esc(num) + '</span></button>' +
+        (minus ? '<button type="button" class="rs-minus" data-minus="' + esc(h.id) + '" aria-label="Restar uno a ' + esc(h.name) + '">−</button>' : '') + '</div>';
     }).join('');
     var tabs = '<div class="rs-tabs"><button type="button" data-off="1"' + (HB.off === 1 ? ' class="on"' : '') + '>Ayer</button><button type="button" data-off="0"' + (HB.off === 0 ? ' class="on"' : '') + '>Hoy</button></div>';
-    box.innerHTML = sec(head('Hábitos', done + ' de ' + total + ' · ' + Math.round(score.earned) + ' pts') + tabs +
+    var p = Math.round(pts), pFrom = HB.pts || 0; HB.pts = p;
+    box.innerHTML = sec('<div class="rs-h">Hábitos <span>' + done + ' de ' + total + ' · <b class="rs-pts">' + pFrom + '</b> pts</span></div>' + tabs +
       (HB.msg ? '<p class="rs-note warn">' + esc(HB.msg) + '</p>' : '') +
-      '<div class="rs-hab">' + items + '</div><div class="rs-hlg">Verde: hecho · Rosa: sin marcar · Amarillo: a medias · Rojo: fallado. Toca para marcar; se guarda solo.</div>');
+      '<div class="rs-hab">' + items + '</div><div class="rs-hlg">Los "Sin…" cuentan solos: tócalos solo si lo hiciste. Los demás: toca para sumar.</div>');
+    tween(box.querySelector('.rs-pts'), pFrom, p, 0, '');
   }
 
-  function tap(id) {
+  function tap(id, d) {
     var key = viewKey();
     var h = HB.cfg.habits.filter(function (x) { return x.id === id; })[0];
     if (!h || isAuto(h)) return;
     queue = queue.then(function () {
       return api('resource=daily-habits&date=' + key).then(function (j) {
-        var entries = j.entries || {}, nx = nextEntry(h, entries[id]);
+        var entries = j.entries || {}, nx = nextEntry(h, entries[id], d);
         if (nx) entries[id] = nx; else delete entries[id];
         return api('resource=daily-habits', { resource: 'daily-habits', date: key, entries: entries }).then(function () {
           HB.days[key] = entries; HB.msg = ''; drawHabits();
@@ -197,14 +238,15 @@ button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;wi
   root.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('#rs-habits button');
     if (!b) return;
-    if (b.hasAttribute('data-off')) { HB.off = +b.getAttribute('data-off'); HB.msg = ''; drawHabits(); }
-    else tap(b.getAttribute('data-id'));
+    if (b.hasAttribute('data-minus')) tap(b.getAttribute('data-minus'), -1);
+    else if (b.hasAttribute('data-off')) { HB.off = +b.getAttribute('data-off'); HB.msg = ''; drawHabits(); }
+    else tap(b.getAttribute('data-id'), 1);
   });
 
   function render(res) {
     var s = res.summary, today = (window.V && V.dayKey) ? V.dayKey() : '';
     var h = '';
-    if (res.date && today && res.date !== today) h += '<p class="rs-note warn">Este es el resumen del ' + esc(res.date) + '. El de hoy llega cuando corra la tarea de la mañana.</p>';
+    if (res.date && today && res.date < today) h += '<p class="rs-note warn">Este es el resumen del ' + esc(res.date) + '. El de hoy llega cuando corra la tarea de la mañana.</p>';
     h += '<div class="rs-top"><div>' + esc(s.date_label) + '</div><div>' + esc(s.race_label) + '</div></div>';
     h += '<h1>' + esc(s.title || 'Resumen del día') + '</h1>';
     h += NAV;
