@@ -840,9 +840,14 @@ export default async function handler(req, res) {
       const row = await readAppState('coach_summary_v1');
       const d = row && row.data;
       const summary = d && d.sealed ? openJSON(d.sealed) : null;
-      if (!summary) return res.status(200).json({ ok: true, summary: null });
+      let next = null;
+      try {
+        const n = (await readAppState('coach_summary_next_v1'))?.data;
+        if (n && n.sealed) next = { date: n.date || null, summary: openJSON(n.sealed) };
+      } catch (e) {}
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ ok: true, date: d.date || null, writtenAt: d.writtenAt || null, summary });
+      if (!summary) return res.status(200).json({ ok: true, summary: null, next });
+      return res.status(200).json({ ok: true, date: d.date || null, writtenAt: d.writtenAt || null, summary, next });
     } catch (e) {
       return res.status(500).json({ error: 'summary_unexpected' });
     }

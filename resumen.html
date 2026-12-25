@@ -236,6 +236,8 @@ button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;wi
   }
 
   root.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('button[data-view]');
+    if (t) { VIEW = +t.getAttribute('data-view'); render(VIEWS[VIEW].res); return; }
     var b = ev.target.closest && ev.target.closest('#rs-habits button');
     if (!b) return;
     if (b.hasAttribute('data-minus')) tap(b.getAttribute('data-minus'), -1);
@@ -243,12 +245,24 @@ button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;wi
     else tap(b.getAttribute('data-id'), 1);
   });
 
+  var VIEWS = [], VIEW = 0;
+  // Hoy y, si ya corrió la tarea de la noche, el plan de mañana.
+  function views(j) {
+    var today = V.dayKey(), main = j.summary ? { date: j.date, summary: j.summary } : null, nx = j.next && j.next.summary ? j.next : null;
+    if (nx && nx.date === today && (!main || main.date < today)) { main = nx; nx = null; } // aún no llega el de hoy
+    var out = [];
+    if (main) out.push({ label: 'Hoy', res: main });
+    if (nx && nx.date > today) out.push({ label: 'Mañana', res: nx });
+    return out;
+  }
+
   function render(res) {
     var s = res.summary, today = (window.V && V.dayKey) ? V.dayKey() : '';
     var h = '';
     if (res.date && today && res.date < today) h += '<p class="rs-note warn">Este es el resumen del ' + esc(res.date) + '. El de hoy llega cuando corra la tarea de la mañana.</p>';
     h += '<div class="rs-top"><div>' + esc(s.date_label) + '</div><div>' + esc(s.race_label) + '</div></div>';
     h += '<h1>' + esc(s.title || 'Resumen del día') + '</h1>';
+    if (VIEWS.length > 1) h += '<div class="rs-tabs">' + VIEWS.map(function (v, i) { return '<button type="button" data-view="' + i + '"' + (i === VIEW ? ' class="on"' : '') + '>' + v.label + '</button>'; }).join('') + '</div>';
     h += NAV;
     h += '<div class="rs-row rs-stats">' + (s.stats || []).map(function (x) {
       return '<div class="rs-card rs-stat"><div class="l">' + esc(x.l) + '</div><div class="v" style="color:' + col(x.color, '#ffffff') + '">' + esc(x.v) + (x.u ? '<small>' + esc(x.u) + '</small>' : '') + '</div><div class="s">' + esc(x.s || '') + '</div></div>';
@@ -287,8 +301,9 @@ button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;wi
       .then(function (r) { return r.json().catch(function () { return null; }); })
       .then(function (j) {
         if (!j || !j.ok) return empty('No pude leer el resumen. Intenta de nuevo en un momento.');
-        if (!j.summary) return empty('Todavía no hay resumen guardado. Aparece cuando corre la tarea de la mañana.');
-        try { render(j); } catch (e) { empty('El resumen guardado tiene un formato que no pude mostrar.'); }
+        VIEWS = views(j);
+        if (!VIEWS.length) return empty('Todavía no hay resumen guardado. Aparece cuando corre la tarea de la mañana.');
+        try { render(VIEWS[0].res); } catch (e) { empty('El resumen guardado tiene un formato que no pude mostrar.'); }
       })
       .catch(function () { empty('Sin conexión. Intenta de nuevo en un momento.'); });
   }
