@@ -139,7 +139,7 @@ button.rs-hb{font-family:inherit;color:inherit;text-align:left;cursor:pointer;wi
   // Siguiente valor al tocar; null = quitar la marca.
   function nextEntry(h, e) {
     var has = e && e.na !== true, v = has ? Number(e.value) || 0 : 0;
-    if (isQuit(h)) return !has ? { value: 0 } : v > 0 ? null : { value: 1 };
+    if (isQuit(h)) return has && v <= 0 ? null : { value: 0 }; // un toque: cumplido
     var g = Number(h.dailyGoal) || 1;
     return v >= g ? null : { value: v + 1 };
   }
