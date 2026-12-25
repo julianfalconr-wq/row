@@ -340,6 +340,7 @@ async function setRecommendation(args) {
 }
 
 export const SUMMARY_KEY = 'coach_summary_v1';
+export const SUMMARY_KEY_NEXT = 'coach_summary_next_v1';
 const SUMMARY_MAX_CHARS = 20000;
 async function setSummary(args) {
   let s = args.summary;
@@ -354,7 +355,9 @@ async function setSummary(args) {
   if (args.date && !DATE_RE.test(args.date)) throw new Error('date must be YYYY-MM-DD');
   if (!hasServerKey()) throw new Error('server key not configured');
   const date = args.date || new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TZ }).format(new Date());
-  await writeAppState(SUMMARY_KEY, { date, writtenAt: new Date().toISOString(), by: 'claude', sealed: sealJSON(JSON.parse(json)) });
+  // Un plan de un día futuro ("mañana") no pisa el resumen de hoy.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TZ }).format(new Date());
+  await writeAppState(date > today ? SUMMARY_KEY_NEXT : SUMMARY_KEY, { date, writtenAt: new Date().toISOString(), by: 'claude', sealed: sealJSON(JSON.parse(json)) });
   return { ok: true, date, saved: true };
 }
 
