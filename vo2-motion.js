@@ -103,16 +103,57 @@
   var segQ = false;
   function segAll() { if (segQ) return; segQ = true; requestAnimationFrame(function () { segQ = false; document.querySelectorAll(SEG).forEach(segSync); }); }
 
+  /* ---- números grandes suben al abrir (cualquier página) ---- */
+  var born = performance.now(), NUM = /^\s*(\d{1,5}(?:\.\d{1,2})?)(\s?%)?\s*$/;
+  function autoCount(root) {
+    if (reduce || !root || root.nodeType !== 1 || performance.now() - born > 6000) return;
+    var els = [root].concat([].slice.call(root.querySelectorAll('*')));
+    els.forEach(function (el) {
+      if (el.__ac || el.__cu || el.hasAttribute('data-count') || /^(INPUT|TEXTAREA|SELECT|OPTION|SCRIPT|STYLE)$/.test(el.tagName) || el.closest('[data-count],.vo2-splash,[contenteditable]')) return;
+      var node = el.firstChild;
+      if (!node || node.nodeType !== 3) return;
+      var m = NUM.exec(node.nodeValue);
+      if (!m || +m[1] === 0 || parseFloat(getComputedStyle(el).fontSize) < 20) return;
+      el.__ac = true;
+      var txt = node.nodeValue, to = +m[1], dec = (m[1].split('.')[1] || '').length, suf = m[2] || '';
+      var t0 = null, last = null;
+      requestAnimationFrame(function step(now) {
+        if (last !== null && node.nodeValue !== last) return; // la página lo cambió: no pisar
+        if (t0 === null) t0 = now;
+        var p = Math.min(1, (now - t0) / 900);
+        last = p < 1 ? (to * ease(p)).toFixed(dec) + suf : txt;
+        node.nodeValue = last;
+        if (p < 1) requestAnimationFrame(step);
+      });
+    });
+  }
+
+  /* ---- botones que se llenan desde donde tocas ---- */
+  function fillFrom(e) {
+    if (reduce) return;
+    var b = e.target.closest && e.target.closest('button,a.btn,.v-btn,.v-tab,.v-day,.v-check,.chip,.rs-go a');
+    if (!b || b.disabled || b.closest('.no-mag') || !b.animate) return;
+    var r = b.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    var d = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+    var wrap = document.createElement('span'), dot = document.createElement('span');
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.style.cssText = 'position:fixed;pointer-events:none;overflow:hidden;z-index:2147483000;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;border-radius:' + getComputedStyle(b).borderRadius;
+    dot.style.cssText = 'position:absolute;border-radius:50%;background:rgba(232,195,90,.45);left:' + (x - d / 2) + 'px;top:' + (y - d / 2) + 'px;width:' + d + 'px;height:' + d + 'px';
+    wrap.appendChild(dot); document.body.appendChild(wrap);
+    dot.animate([{ transform: 'scale(0)', opacity: 1 }, { transform: 'scale(1)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)' }).onfinish = function () { wrap.remove(); };
+  }
+
   window.vo2Reveal = reveal; window.vo2Pulse = function (el) { if (!el) return; el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); };
 
   function init() {
     document.body.classList.add('vo2-in');
-    scan(document.body); revealAll(); segAll(); window.addEventListener('resize', segAll); window.addEventListener('load', segAll);
+    scan(document.body); setTimeout(function () { autoCount(document.body); }, 80); document.addEventListener('pointerdown', fillFrom, { passive: true }); revealAll(); segAll(); window.addEventListener('resize', segAll); window.addEventListener('load', segAll);
     new MutationObserver(function (ms) {
       if (revealing) return;
       segAll();
       ms.forEach(function (m) {
         m.addedNodes.forEach(scan);
+        m.addedNodes.forEach(function (n) { autoCount(n.nodeType === 3 ? m.target : n); });
         var t = m.target && m.target.closest && m.target.closest('.v-title');
         if (t && t.__rv !== t.textContent) reveal(t);
       });

@@ -162,6 +162,7 @@
     });
     return n;
   }
+  const AUTO_QUIT_FROM = '2026-12-24';
   function scoreManualHabitsForDate(habitConfig, entriesByDate, dateActiveKey, weekMondayActiveKey, autoSources) {
     const entry = entriesByDate[dateActiveKey] || null;
     let earned = 0, possible = 0;
@@ -180,7 +181,18 @@
         return;
       }
       const e = entry && entry[h.id];
-      if (!e) { breakdown.push({ id: h.id, label: h.name, points: h.points, status: 'unlogged' }); return; }
+      // Hábitos de evitar: cuentan solos hasta que se marca que sí pasó (desde
+      // AUTO_QUIT_FROM, para no reescribir el historial). Solo en días con algo
+      // registrado: un día vacío no debe salir en 100 %.
+      const quit = h.buildOrQuit === 'quit' || !!(advanced && (advanced.zeroTolerance || advanced.weeklyCap));
+      if (!e) {
+        if (quit && dateActiveKey >= AUTO_QUIT_FROM && entry && Object.keys(entry).some((k) => k.charAt(0) !== '_')) {
+          earned += h.points; possible += h.points;
+          breakdown.push({ id: h.id, label: h.name, points: h.points, earnedPts: h.points, status: 'ok' });
+          return;
+        }
+        breakdown.push({ id: h.id, label: h.name, points: h.points, status: 'unlogged' }); return;
+      }
       if (e.na === true) { breakdown.push({ id: h.id, label: h.name, points: h.points, status: 'na' }); return; }
 
       if (advanced && advanced.weeklyCap) {
@@ -213,7 +225,7 @@
       // (abstained) was being flagged as the violation and scored 0
       // points, while logging 1 (an actual violation) scored full
       // points — the exact mirror of the weeklyCap bug.
-      if (advanced && advanced.zeroTolerance) {
+      if ((advanced && advanced.zeroTolerance) || (quit && !advanced)) {
         possible += h.points;
         const violated = Number(e.value) > 0;
         const pts = violated ? 0 : h.points;
