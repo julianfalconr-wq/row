@@ -381,7 +381,7 @@
 // =============================================================
 
 import { fetchGarminActivities, GarminError } from '../lib/garmin.js';
-import { readAppState, writeAppState, casAppState, deleteAppState, sealOpenRows, movePhotos, putPhoto, signPhotos, deletePhoto, openJSON, sealJSON, hasServerKey } from '../lib/server-store.js';
+import { readAppState, writeAppState, casAppState, moveState, garminStore, movePhotos, putPhoto, signPhotos, deletePhoto, openJSON, sealJSON, hasServerKey } from '../lib/server-store.js';
 import { whoopDays } from '../lib/whoop-server.js';
 import { addDays, mondayOf, buildStorage, loadBrowserLibs, todayKeyFor, DEFAULT_TZ } from '../lib/day-brief.js';
 import { computeWeek } from '../lib/week-review.js';
@@ -863,7 +863,7 @@ export default async function handler(req, res) {
       const [rows, whoop, garmin, restr] = await Promise.all([
         soft('habitos', () => getDailyHabitsRange(from, to), []),
         soft('whoop', async () => Object.assign({}, ...(await Promise.all([whoopDays(from, addDays(monday, -1), DEFAULT_TZ), whoopDays(monday, to, DEFAULT_TZ)]))), {}),
-        soft('garmin', () => { if (!process.env.GARMIN_PERSONAL_API_KEY) throw new Error('no key'); return fetchGarminActivities(process.env.GARMIN_PERSONAL_API_KEY, from, to); }, []),
+        soft('garmin', () => { if (!process.env.GARMIN_PERSONAL_API_KEY) throw new Error('no key'); return fetchGarminActivities(process.env.GARMIN_PERSONAL_API_KEY, from, to, undefined, garminStore); }, []),
         soft('restricciones', () => Promise.all(span.map((k) => getActiveRestrictions(k))), []),
       ]);
       const raw = habitRaw && Array.isArray(habitRaw.habits) && habitRaw.habits.length ? habitRaw : libs.ScoreLib.defaultHabitConfig();
@@ -954,14 +954,13 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     } catch (e) { return res.status(500).json({ error: 'photos_unexpected' }); }
   }
-  // Una sola vez (se puede repetir sin daño): cifra lo abierto, guarda las
-  // fotos en privado y borra las copias viejas de finanzas y de WHOOP.
+  // Se puede repetir sin daño: muda todo a la tabla cerrada, guarda las fotos
+  // en privado y vacía la tabla abierta.
   if (resource === 'secure') {
     if (!checkAuth(req, res)) return;
     if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
     try {
-      const rows = await sealOpenRows(), photos = await movePhotos();
-      for (const k of ['finance', 'whoop_tokens']) { await deleteAppState(k); rows[k] = 'borrado'; }
+      const rows = await moveState(), photos = await movePhotos();
       return res.status(200).json({ ok: true, rows, photos });
     } catch (e) { return res.status(500).json({ error: String(e.message || e).slice(0, 200) }); }
   }
@@ -1086,7 +1085,7 @@ export default async function handler(req, res) {
     const spanDays = (Date.parse(to) - Date.parse(from)) / 86400000;
     if (!(spanDays >= 0 && spanDays <= 31)) return res.status(400).json({ error: 'range must be 0-31 days' });
     try {
-      const activities = await fetchGarminActivities(process.env.GARMIN_PERSONAL_API_KEY, from, to);
+      const activities = await fetchGarminActivities(process.env.GARMIN_PERSONAL_API_KEY, from, to, undefined, garminStore);
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({ ok: true, activities });
     } catch (e) {

@@ -22,12 +22,13 @@ global.fetch = async (url, init) => {
   const u = new URL(url);
   if (u.host === 'sb.test') {
     if ((init.method || 'GET') === 'GET') {
-      const key = decodeURIComponent((u.search.match(/key=eq\.([^&]+)/) || [])[1] || '');
-      const row = appState[key];
+      const id = u.searchParams.get('id'), key = id ? id.slice(3).replace(/^state:/, '') : null;
+      const row = id && id.startsWith('eq.state:') ? appState[key] : null; // app_state (vieja) siempre vacía
       return { ok: true, status: 200, json: async () => (row ? [row] : []) };
     }
+    if (init.method === 'DELETE') return { ok: true, status: 204, json: async () => ([]) };
     const b = JSON.parse(init.body);
-    appState[b.key] = { data: b.data, updated_at: b.updated_at };
+    appState[String(b.id).replace(/^state:/, '')] = { data: b.data, updated_at: b.updated_at };
     return { ok: true, status: 201, json: async () => ({}) };
   }
   if (u.host === 'api.prod.whoop.com' && u.pathname.endsWith('/token')) {
@@ -109,7 +110,7 @@ const req = (method, query, body, headers) => ({ method, query: query || {}, bod
   res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_row_data', arguments: { resource: 'nope' } } }, auth), res);
   check('bad tool args -> isError, not a crash', res.statusCode === 200 && res.body.result.isError === true);
   res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'set_daily_recommendation', arguments: { text: 'Hoy: bici suave 20 km.', headline: 'Recuperación alta', date: '2026-12-21' } } }, auth), res);
-  check('set_daily_recommendation stores only the recommendation row', res.body.result.isError === false && !appState.coach_rec_v1 && appState['enc:coach_rec_v1'] && JSON.stringify(appState).indexOf('bici suave') === -1);
+  check('set_daily_recommendation stores only the recommendation row', res.body.result.isError === false && appState.coach_rec_v1.data.sealed && JSON.stringify(appState).indexOf('bici suave') === -1);
   const sumArgs = { date: '2026-12-21', summary: { title: 'Lunes', stats: [{ l: 'RECUPERACIÓN', v: '35', u: '%' }], timeline: [{ t: '8:00', title: 'Despertar', color: '#aeb3bb' }], habits: [{ name: 'Agua', goal: 1, done: 1, pts: 5 }], ojo: 'Ojo con la cena.' } };
   res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 20, method: 'tools/call', params: { name: 'set_daily_summary', arguments: sumArgs } }, auth), res);
   check('set_daily_summary saves, sealed (no plaintext in app_state)', res.body.result.isError === false && appState.coach_summary_v1 && appState.coach_summary_v1.data.sealed && appState.coach_summary_v1.data.date === '2026-12-21' && JSON.stringify(appState.coach_summary_v1).indexOf('Ojo con la cena') === -1);

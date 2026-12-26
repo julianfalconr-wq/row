@@ -22,7 +22,7 @@
 // SUPABASE_SERVICE_KEY, GARMIN_PERSONAL_API_KEY, WHOOP_* (see libs).
 // =============================================================
 import crypto from 'node:crypto';
-import { signBlob, verifyBlob, readAppState, writeAppState, hasServerKey, sealJSON, openJSON } from '../lib/server-store.js';
+import { signBlob, verifyBlob, readAppState, writeAppState, purgeOpen, hasServerKey, sealJSON, openJSON } from '../lib/server-store.js';
 import { buildDailyBrief, DEFAULT_TZ, addDays } from '../lib/day-brief.js';
 import { whoopDays } from '../lib/whoop-server.js';
 import { MONEY_KEY, CATS, applyMoney, viewMoney } from '../lib/money.js';
@@ -394,6 +394,7 @@ async function setSummary(args) {
   const date = args.date || new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TZ }).format(new Date());
   // Un plan de un día futuro ("mañana") no pisa el resumen de hoy.
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TZ }).format(new Date());
+  purgeOpen().catch(() => {});
   await writeAppState(date > today ? SUMMARY_KEY_NEXT : SUMMARY_KEY, { date, writtenAt: new Date().toISOString(), by: 'claude', sealed: sealJSON(JSON.parse(json)) });
   return { ok: true, date, saved: true };
 }

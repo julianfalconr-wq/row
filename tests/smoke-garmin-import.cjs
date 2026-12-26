@@ -120,7 +120,7 @@ const RAW = [
   delete process.env.GARMIN_PERSONAL_API_KEY;
   r = await call({ query: goodQ, headers: { 'x-dashboard-secret': 'dash-secret' } });
   check('endpoint: missing key -> 503 garmin_not_configured', r.status === 503 && r.body.error === 'garmin_not_configured');
-  process.env.GARMIN_PERSONAL_API_KEY = KEY;
+  process.env.GARMIN_PERSONAL_API_KEY = KEY + '-otra00'; // otra clave: no sirve el permiso guardado
   global.fetch = mockFetch({ tokenStatus: 400, tokenBody: '{}', list: [] });
   r = await call({ query: goodQ, headers: { 'x-dashboard-secret': 'dash-secret' } });
   check('endpoint: rejected key -> 502 garmin_key_rejected', r.status === 502 && r.body.error === 'garmin_key_rejected');
