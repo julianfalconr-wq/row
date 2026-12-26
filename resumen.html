@@ -21,6 +21,7 @@
 <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
 <script src="topbar.js" defer></script>
 <script src="vo2-core.js"></script>
+<script src="news-btn.js"></script>
 <link rel="stylesheet" href="habits-ui.css">
 <script src="habits-ui.js"></script>
 <link rel="stylesheet" href="week-ui.css">
@@ -93,7 +94,7 @@
   // Colors come from the summary: only accept plain CSS color tokens.
   var col = function (c, def) { c = String(c || ''); return /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : def; };
   var root = document.getElementById('rs');
-  var NAV = '<div class="rs-go"><a href="hoy.html">Abrir entreno y agenda</a></div>';
+  var NAV = '<div class="rs-go"><a data-news href="main.html#ajustes">Noticias</a><a href="hoy.html">Abrir entreno y agenda</a></div>';
 
   var NONE = /^(sin registro|—|-|0 km|0(\.0)? h|0 sesiones|0 ses\.?)$/i;
   function kv(rows, none) {
@@ -149,7 +150,7 @@
   }
   function renderWeek() {
     var d = V.daysToRace();
-    root.innerHTML = '<div class="rs-top"><div>Resumen semanal</div><div>' + d + ' días · Ixtapa 15 may</div></div><h1>TU SEMANA</h1><div class="rs-ctl">' + tabs() + '</div><div class="wk"></div>';
+    root.innerHTML = '<div class="rs-top"><div>Resumen semanal</div><div>' + d + ' días · Ixtapa 15 may</div></div><h1>TU SEMANA</h1><div class="rs-ctl">' + tabs() + '<div class="rs-go"><a data-news href="main.html#ajustes">Noticias</a></div></div><div class="wk"></div>';
     WeekUI.mount(root.querySelector('.wk'));
     slide();
   }

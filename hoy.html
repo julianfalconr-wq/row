@@ -20,6 +20,7 @@
 <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
 <script src="topbar.js" defer></script>
 <script src="vo2-core.js"></script>
+<script src="news-btn.js"></script>
 <script src="plan-engine.js"></script>
 <link rel="stylesheet" href="vo2-pages.css">
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
@@ -27,7 +28,7 @@
 </head>
 <body>
 <div class="v-page">
-  <div class="v-head"><div><div class="v-eyebrow" id="eyebrow">—</div><h1 class="v-title" id="title">Hoy</h1></div><a href="resumen.html" style="align-self:center;padding:10px 16px;border-radius:14px;background:linear-gradient(180deg,#F2C94C,#C9A23A);color:#1a1405;font:700 14px var(--font);text-decoration:none">Resumen</a></div>
+  <div class="v-head"><div><div class="v-eyebrow" id="eyebrow">—</div><h1 class="v-title" id="title">Hoy</h1></div><div style="align-self:center;display:flex;gap:10px"><a data-news href="main.html#ajustes" class="news-btn">Noticias</a><a href="resumen.html" style="align-self:center;padding:10px 16px;border-radius:14px;background:linear-gradient(180deg,#F2C94C,#C9A23A);color:#1a1405;font:700 14px var(--font);text-decoration:none">Resumen</a></div></div>
   <div class="v-grid">
     <section class="v-card v-race v-c7" id="race"></section>
     <section class="v-card v-c5"><h3>Preparación</h3><div id="ready"><div class="v-empty">Cargando…</div></div></section>
