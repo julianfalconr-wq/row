@@ -7,6 +7,31 @@
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fine = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
 
+  /* ---- nada se anima fuera de pantalla: espera a verse ---- */
+  var seeIO = 'IntersectionObserver' in window ? new IntersectionObserver(function (en) {
+    en.forEach(function (x) { if (!x.isIntersecting) return; seeIO.unobserve(x.target); var f = x.target.__see; x.target.__see = null; if (f) f.forEach(function (g) { g(); }); });
+  }, { rootMargin: '0px 0px -8% 0px' }) : null;
+  function whenSeen(el, fn) {
+    if (!seeIO) return fn();
+    if (el.__see) el.__see.push(fn); else { el.__see = [fn]; seeIO.observe(el); }
+  }
+  // tarjetas: la entrada (y lo que se dibuja dentro) corre al llegar a ellas
+  function cards(root) {
+    if (reduce || !seeIO || root.nodeType !== 1) return;
+    [root].concat([].slice.call(root.querySelectorAll('.v-card,.rs-sec,.rs-stat,.gm-card,.trend-card'))).forEach(function (c) {
+      if (c.__card || !c.matches || !c.matches('.v-card,.rs-sec,.rs-stat,.gm-card,.trend-card') || (c.parentElement && c.parentElement.closest('.v-card,.rs-sec,.gm-card'))) return;
+      c.__card = true; c.classList.add('v-wait');
+      whenSeen(c, function () { c.classList.remove('v-wait'); });
+    });
+  }
+  // "Cargando…" pasa a ser un bloque que respira
+  function skel(root) {
+    if (root.nodeType !== 1) return;
+    [root].concat([].slice.call(root.querySelectorAll('.v-empty,.empty,.rs-empty'))).forEach(function (n) {
+      if (n.classList.contains('v-empty') || n.classList.contains('empty') || n.classList.contains('rs-empty')) n.classList.toggle('v-sk', /^\s*Cargando/.test(n.textContent));
+    });
+  }
+
   /* ---- count-up for [data-count] ---- */
   function ease(t) { return 1 - Math.pow(1 - t, 3); }
   function countUp(el) {
@@ -14,12 +39,15 @@
     var to = parseFloat(el.getAttribute('data-count')); if (isNaN(to)) return;
     var dec = +(el.getAttribute('data-dec') || 0), suf = el.getAttribute('data-suf') || '';
     if (reduce) { el.textContent = to.toFixed(dec) + suf; return; }
-    var t0 = performance.now(), dur = 800;
-    (function step(now) {
-      var p = Math.min(1, (now - t0) / dur);
-      el.textContent = (to * ease(p)).toFixed(dec) + suf;
-      if (p < 1) requestAnimationFrame(step);
-    })(t0);
+    el.textContent = (0).toFixed(dec) + suf;
+    whenSeen(el, function () {
+      var t0 = performance.now(), dur = 900;
+      (function step(now) {
+        var p = Math.min(1, Math.max(0, now - t0) / dur);
+        el.textContent = (to * ease(p)).toFixed(dec) + suf;
+        if (p < 1) requestAnimationFrame(step);
+      })(t0);
+    });
   }
   function scan(root) { if (root.nodeType !== 1) return; if (root.hasAttribute && root.hasAttribute('data-count')) countUp(root); root.querySelectorAll && root.querySelectorAll('[data-count]').forEach(countUp); }
 
@@ -106,25 +134,27 @@
   /* ---- números grandes suben al abrir (cualquier página) ---- */
   var born = performance.now(), NUM = /^\s*(\d{1,5}(?:\.\d{1,2})?)(\s?%)?\s*$/;
   function autoCount(root) {
-    if (reduce || !root || root.nodeType !== 1 || performance.now() - born > 6000) return;
+    if (reduce || !root || root.nodeType !== 1 || performance.now() - born > 20000) return;
     var els = [root].concat([].slice.call(root.querySelectorAll('*')));
     els.forEach(function (el) {
-      if (el.__ac || el.__cu || el.hasAttribute('data-count') || /^(INPUT|TEXTAREA|SELECT|OPTION|SCRIPT|STYLE)$/.test(el.tagName) || el.closest('[data-count],.vo2-splash,[contenteditable]')) return;
+      if (el.__ac || el.__cu || el.hasAttribute('data-count') || /^(INPUT|TEXTAREA|SELECT|OPTION|SCRIPT|STYLE)$/.test(el.tagName) || el.closest('[data-count],.vo2-splash,[contenteditable],.hx,button')) return;
       var node = el.firstChild;
       if (!node || node.nodeType !== 3) return;
       var m = NUM.exec(node.nodeValue);
       if (!m || +m[1] === 0 || parseFloat(getComputedStyle(el).fontSize) < 20) return;
       el.__ac = true;
       var txt = node.nodeValue, to = +m[1], dec = (m[1].split('.')[1] || '').length, suf = m[2] || '';
-      var t0 = null, last = null;
-      requestAnimationFrame(function step(now) {
-        if (last !== null && node.nodeValue !== last) return; // la página lo cambió: no pisar
+      var t0 = null, last = (0).toFixed(dec) + suf;
+      node.nodeValue = last;
+      whenSeen(el, function () { requestAnimationFrame(step); });
+      function step(now) {
+        if (node.nodeValue !== last) return; // la página lo cambió: no pisar
         if (t0 === null) t0 = now;
         var p = Math.min(1, (now - t0) / 900);
         last = p < 1 ? (to * ease(p)).toFixed(dec) + suf : txt;
         node.nodeValue = last;
         if (p < 1) requestAnimationFrame(step);
-      });
+      }
     });
   }
 
@@ -147,12 +177,13 @@
 
   function init() {
     document.body.classList.add('vo2-in');
-    scan(document.body); setTimeout(function () { autoCount(document.body); }, 80); document.addEventListener('pointerdown', fillFrom, { passive: true }); revealAll(); segAll(); window.addEventListener('resize', segAll); window.addEventListener('load', segAll);
+    scan(document.body); skel(document.body); cards(document.body); autoCount(document.body); document.addEventListener('pointerdown', fillFrom, { passive: true }); revealAll(); segAll(); window.addEventListener('resize', segAll); window.addEventListener('load', segAll);
     new MutationObserver(function (ms) {
       if (revealing) return;
       segAll();
       ms.forEach(function (m) {
         m.addedNodes.forEach(scan);
+        m.addedNodes.forEach(function (n) { skel(n); cards(n); });
         m.addedNodes.forEach(function (n) { autoCount(n.nodeType === 3 ? m.target : n); });
         var t = m.target && m.target.closest && m.target.closest('.v-title');
         if (t && t.__rv !== t.textContent) reveal(t);

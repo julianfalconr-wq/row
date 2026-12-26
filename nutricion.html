@@ -39,7 +39,7 @@ h1 { font: 800 clamp(30px,5vw,46px)/1.05 var(--font, Inter, sans-serif); letter-
 .meal:first-of-type { border-top: 0; padding-top: 0; }
 .meal .h { display: flex; justify-content: space-between; align-items: baseline; }
 .meal .n { font-weight: 800; font-size: 17px; }
-.meal .time { font: 600 13px var(--font-mono); color: var(--accent-cyan); }
+.meal .time { font: 700 14px var(--font); font-variant-numeric: tabular-nums; color: #F2C94C; }
 .meal p { margin: 6px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.45; }
 .row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border-soft); font-size: 15px; font-weight: 600; }
 .row:first-of-type { border-top: 0; }
@@ -75,7 +75,7 @@ h1 { font: 800 clamp(30px,5vw,46px)/1.05 var(--font, Inter, sans-serif); letter-
     <div class="grid">
       <div class="glass"><h2>Hoy · Cronometer</h2><div id="macros"><div class="empty">Cargando…</div></div></div>
       <div class="glass"><h2>Estructura de comidas</h2>
-        <div class="meal"><div class="h"><div class="n">Desayuno</div><div class="time">6:50</div></div><p>Rápido y con carbohidrato + proteína. Si hay trote en la mañana, algo ligero antes y el desayuno completo después.</p></div>
+        <div class="meal"><div class="h"><div class="n">Desayuno</div><div class="time" id="tBreak">6:50</div></div><p>Rápido y con carbohidrato + proteína. Si hay trote en la mañana, algo ligero antes y el desayuno completo después.</p></div>
         <div class="meal"><div class="h"><div class="n">Comida</div><div class="time">14:15</div></div><p>Plato completo: proteína + carbohidrato + verdura. Es la comida antes de entrenar, no la hagas pesada.</p></div>
         <div class="meal"><div class="h"><div class="n">Cena</div><div class="time">18:30</div></div><p>Es tu comida de recuperación después de entrenar: proteína, carbohidrato y verdura, y toma agua.</p></div>
         <div class="note">Los días largos (sábado y domingo) sube los carbohidratos y toma agua durante la sesión.</div>
@@ -837,6 +837,14 @@ document.addEventListener('DOMContentLoaded', function () {
   var key = todayKey();
   var d = new Date();
   document.getElementById('dateLabel').textContent = d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  // Desayuno: 6:50 con escuela; en vacaciones o fin de semana, 30 min después de despertar.
+  (function () {
+    const v = (DayLib.loadProfile() || {}).vacation, k = DayLib.effectiveDateKey(), wd = DayLib.parseDateKey(k).getDay();
+    const vac = v && v.on && v.from && v.to && k >= v.from && k <= v.to;
+    if (!vac && wd !== 0 && wd !== 6) return;
+    const w = String((vac && v.wake) || '08:00').split(':'), m = +w[0] * 60 + +w[1] + 30;
+    document.getElementById('tBreak').textContent = Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+  })();
 
   document.querySelectorAll('.tab').forEach(function (b) {
     b.addEventListener('click', function () {

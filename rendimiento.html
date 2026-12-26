@@ -35,7 +35,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var COL = { swim: '#5BC8F5', bike: '#F2C94C', run: '#7BE0A8', strength: '#C9A7FF', other: '#8A8A93' };
   var NAME = { swim: 'Nado', bike: 'Bici', run: 'Correr', strength: 'Fuerza', other: 'Otro' };
-  var cache = {};
+  var cache = {}, cur = 7;
   function load(p) {
     var to = V.dayKey(), from = V.addDays(to, -(p - 1));
     if (cache[p]) return Promise.resolve(cache[p]);
@@ -48,8 +48,12 @@
     return { b: b, daily: daily };
   }
   function render(p) {
-    $('list').innerHTML = '<div class="v-empty">Cargando…</div>';
-    load(p).then(function (d) {
+    cur = p;
+    if (!cache[p]) $('sum').innerHTML = $('bars').innerHTML = $('list').innerHTML = '<div class="v-empty">Cargando…</div>';
+    var to0 = V.dayKey(), from0 = V.addDays(to0, -(p - 1));
+    V.swr('rend-' + p, function () { return load(p).then(function (d) { var o = { a: d.a, from: d.from, to: d.to }; if (d.a && d.a.failed) o.failed = true; return o; }); }, function (d) {
+      if (cur !== p) return;
+      d.from = from0; d.to = to0; d.a = (d.a || []).filter(function (x) { return (x.startLocal || '').slice(0, 10) >= from0; });
       var a = d.a;
       if (!V.secret()) { $('sum').innerHTML = '<div class="v-empty">Sin conexión a Garmin todavía (abre Row desde tu dominio principal).</div>'; $('bars').innerHTML = ''; $('list').innerHTML = ''; return; }
       var min = 0, km = 0; a.forEach(function (x) { min += x.durationMin || 0; km += (x.distanceMeters || 0) / 1000; });
@@ -61,11 +65,11 @@
       });
       var max = 1; bk.b.forEach(function (x) { var s = 0; for (var k in x.t) s += x.t[k]; x.s = s; if (s > max) max = s; });
       $('barsTitle').textContent = bk.daily ? 'Volumen diario (horas)' : 'Volumen semanal (horas)';
-      $('bars').innerHTML = bk.b.map(function (x, bi) {
+      $('bars').innerHTML = !a.length ? '<div class="v-empty" style="margin:auto">Sin entrenos registrados en Garmin en este periodo.</div>' : bk.b.map(function (x, bi) {
         var segs = Object.keys(COL).filter(function (k) { return x.t[k]; }).map(function (k) { return '<div style="height:' + (x.t[k] / max * 100) + '%;background:' + COL[k] + ';min-height:2px"></div>'; }).join('');
         return '<div class="v-col" style="--i:' + bi + '"><span style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">' + (x.s ? (x.s / 60).toFixed(1) : '') + '</span><div style="display:flex;align-items:flex-end;width:100%;justify-content:center;flex:1"><div class="v-stack" style="height:100%;justify-content:flex-start">' + segs + '</div></div><small>' + x.label + '</small></div>';
       }).join('');
-      $('legend').innerHTML = Object.keys(COL).map(function (k) { return '<span><i style="background:' + COL[k] + '"></i>' + NAME[k] + '</span>'; }).join('');
+      $('legend').innerHTML = !a.length ? '' : Object.keys(COL).map(function (k) { return '<span><i style="background:' + COL[k] + '"></i>' + NAME[k] + '</span>'; }).join('');
       var recent = a.slice().sort(function (x, y) { return (y.startLocal || '').localeCompare(x.startLocal || ''); }).slice(0, 15);
       $('list').innerHTML = recent.length ? recent.map(function (x) {
         var disc = V.discOf(x), m = V.DISC[disc] || ['Actividad', 'activity', '#fff'];

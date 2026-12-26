@@ -382,6 +382,7 @@
 
 import { fetchGarminActivities, GarminError } from '../lib/garmin.js';
 import { readAppState, writeAppState, openJSON, sealJSON, hasServerKey } from '../lib/server-store.js';
+import { whoopDays } from '../lib/whoop-server.js';
 
 const ALLOWED_KEYS = ['gym', 'finance', 'dailystack'];
 const MAX_BODY_CHARS = 20000; // generous ceiling for a "summary" — guards against accidental raw dumps
@@ -824,6 +825,24 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
 
   const resource = req.query && req.query.resource;
+
+  // GET /api/sync-state?resource=whoop-days&from=YYYY-MM-DD&to=YYYY-MM-DD
+  //   (auth: x-dashboard-secret header)
+  // Recovery/sleep/strain per day from the server's own WHOOP connection, so
+  // a browser that never linked WHOOP still shows the data. Max 31 days.
+  if (resource === 'whoop-days') {
+    if (!checkAuth(req, res)) return;
+    if (req.method !== 'GET') return res.status(405).json({ error: 'method not allowed' });
+    const { from, to } = req.query;
+    if (!DATE_RE.test(from || '') || !DATE_RE.test(to || '')) return res.status(400).json({ error: 'from/to must be YYYY-MM-DD' });
+    if (from > to || Date.parse(to) - Date.parse(from) > 31 * 86400000) return res.status(400).json({ error: 'range must be 0 to 31 days' });
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      return res.status(200).json({ ok: true, days: await whoopDays(from, to, 'America/Mexico_City') });
+    } catch (e) {
+      return res.status(502).json({ error: 'whoop_unavailable' });
+    }
+  }
 
   // GET /api/sync-state?resource=daily-summary
   //   (auth: x-dashboard-secret header)

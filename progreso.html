@@ -106,7 +106,7 @@
     if (!V.secret()) { $('marks').innerHTML = '<div class="v-empty">Conecta este dispositivo en cronometer.html para ver tus marcas.</div>'; $('vol').innerHTML = ''; $('season').innerHTML = ''; return; }
     var to = V.dayKey(), from = V.addDays(to, -83), h = { 'x-dashboard-secret': V.secret() };
     var ivP = fetch('/api/sync-state?resource=intervals-rides&from=' + V.addDays(to, -83) + '&to=' + to, { headers: h }).then(function (r) { return r.json(); }).catch(function () { return {}; });
-    Promise.all([V.garmin(from, to), ivP]).then(function (r) {
+    V.swr('progreso', function () { return Promise.all([V.garmin(from, to), ivP]).then(function (r) { if (r[0] && r[0].failed) r.failed = true; return r; }); }, function (r) {
       var acts = r[0] || [], iv = r[1] || {};
       paintMarks(acts, iv.rides || [], !!iv.ok);
       paintVol(acts, to);

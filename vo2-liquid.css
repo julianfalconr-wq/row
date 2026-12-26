@@ -193,3 +193,35 @@ table.v-t tr:hover td{ background:rgba(255,255,255,.035); }
 .v-sliding > .v-slider{ z-index:0; }
 .v-sliding > .active, .v-sliding > .on, .v-sliding > [aria-selected="true"]{ background:transparent !important; box-shadow:none !important; border-color:transparent !important; color:#14110a !important; }
 @media (prefers-reduced-motion: reduce){ .v-sliding > .v-slider{ transition:none; } }
+
+/* ---- entrada al llegar a la tarjeta (vo2-motion.js: cards) ---- */
+.rs-sec,.rs-stat,.gm-card,.trend-card{ animation:lgUp .6s cubic-bezier(.2,.8,.2,1) backwards; }
+.rs-stat:nth-child(2){ animation-delay:.05s } .rs-stat:nth-child(3){ animation-delay:.1s } .rs-stat:nth-child(4){ animation-delay:.15s } .rs-stat:nth-child(5){ animation-delay:.2s }
+.v-wait,.v-wait *{ animation-play-state:paused !important; }
+
+/* ---- cargando ---- */
+.v-sk{ position:relative; min-height:64px; color:transparent !important; border-radius:14px; background:linear-gradient(100deg,rgba(255,255,255,.05) 40%,rgba(255,255,255,.13) 50%,rgba(255,255,255,.05) 60%) 0 0/300% 100%; animation:vSk 1.4s linear infinite; width:100%; }
+@keyframes vSk{ from{ background-position:100% 0 } to{ background-position:-50% 0 } }
+@media (prefers-reduced-motion:reduce){ .v-sk{ animation:none } }
+
+#sum > .v-sk{ grid-column:1/-1; }
+.v-bars:has(> .v-empty){ height:auto !important; min-height:0 !important; }
+
+/* ---- controles que faltaba vestir ---- */
+.v-add input{ background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.14); border-radius:999px; color:#fff; padding:12px 18px; outline:none; transition:border-color .25s, box-shadow .25s; }
+.v-add input::placeholder{ color:rgba(255,255,255,.45); }
+.v-add input:focus{ border-color:#F2C94C; box-shadow:0 0 0 4px rgba(242,201,76,.16); }
+.v-gold{ background:linear-gradient(180deg,#FFE9A6,#F2C94C 60%,#D9A92E); color:#14110a; border:0; border-radius:999px; padding:10px 18px; font:700 13px Inter,sans-serif; cursor:pointer; }
+.v-slider input.un{ accent-color:#77747c; opacity:.55; }
+.v-sw{ display:inline-flex; align-items:center; gap:12px; margin-bottom:16px; cursor:pointer; font:600 15px Inter,sans-serif; }
+.v-sw input{ position:absolute; opacity:0; width:1px; height:1px; }
+.v-sw i{ position:relative; width:52px; height:31px; border-radius:99px; background:rgba(255,255,255,.16); box-shadow:inset 0 1px 3px rgba(0,0,0,.4); transition:background .35s; }
+.v-sw i::after{ content:""; position:absolute; left:3px; top:3px; width:25px; height:25px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.4); transition:transform .45s cubic-bezier(.34,1.56,.64,1); }
+.v-sw input:checked + i{ background:#F2C94C; } .v-sw input:checked + i::after{ transform:translateX(21px); }
+.v-sw input:focus-visible + i{ outline:2px solid #F2C94C; outline-offset:3px; }
+
+/* barra de abajo en iPhone: legible sobre cualquier contenido */
+@media (max-width:1023px){
+  .bottombar{ background:linear-gradient(180deg,rgba(26,25,28,.80),rgba(12,12,14,.90)) !important; }
+  .bottombar-tab{ color:rgba(255,255,255,.72) !important; } .bottombar-tab.active{ color:#F2C94C !important; }
+}

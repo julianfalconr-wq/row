@@ -8,7 +8,7 @@
   V.DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   V.DAYS_ES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   V.DISC = { swim: ['Nado', 'waves', '#5BC8F5'], bike: ['Bici', 'bike', '#F2C94C'], run: ['Correr', 'footprints', '#7BE0A8'], strength: ['Fuerza', 'dumbbell', '#C9A7FF'], rest: ['Descanso', 'moon', '#8A8A93'] };
-  V.KIND = { easy: 'fácil', interval: 'intervalos', long: 'largo', technique: 'técnica', pace: 'ritmo', brick: 'combinado', fullbody: 'cuerpo completo', auto: '', push: 'empuje', pull: 'jalón', legs: 'pierna', explosive: 'explosivo' };
+  V.KIND = { easy: 'fácil', interval: 'intervalos', long: 'largo', technique: 'técnica', pace: 'ritmo', brick: 'combinado', fullbody: 'full body', auto: '', push: 'push', pull: 'pull', legs: 'legs', explosive: 'explosive' };
 
   V.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   V.secret = function () { try { return localStorage.getItem('dashboard:secret') || ''; } catch (e) { return ''; } };
@@ -29,14 +29,29 @@
     return _rh;
   };
 
+  // Pinta al instante lo último que se guardó en este navegador y vuelve a
+  // pintar solo si lo nuevo cambió. Una lectura fallida no borra lo guardado.
+  V.swr = function (key, get, paint) {
+    var k = 'row:cache:' + key, old = null, had = false;
+    try { old = localStorage.getItem(k); } catch (e) {}
+    if (old) { try { paint(JSON.parse(old)); had = true; } catch (e) { old = null; had = false; } }
+    return get().then(function (d) {
+      if (had && (d == null || d.failed)) return;
+      var s = JSON.stringify(d);
+      if (had && s === old) return;
+      paint(d);
+      if (d != null && !d.failed) try { localStorage.setItem(k, s); } catch (e) {}
+    }, function (e) { if (!had) throw e; });
+  };
+
   V.garmin = function (from, to) {
     var s = V.secret(); if (!s) return Promise.resolve(null);
     var chunks = [], a = from;
     while (a <= to) { var b = V.addDays(a, 30); if (b > to) b = to; chunks.push([a, b]); a = V.addDays(b, 1); }
     return Promise.all(chunks.map(function (c) {
       return fetch('/api/sync-state?resource=garmin-activities&from=' + c[0] + '&to=' + c[1], { headers: { 'x-dashboard-secret': s } })
-        .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return (j && j.activities) || []; }).catch(function () { return []; });
-    })).then(function (parts) { return [].concat.apply([], parts); });
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.activities ? j.activities : null; }).catch(function () { return null; });
+    })).then(function (parts) { var out = [].concat.apply([], parts.filter(Boolean)); if (parts.some(function (p) { return !p; })) out.failed = true; return out; });
   };
   V.discOf = function (a) {
     var k = String(a.typeKey || a.sportName || '').toLowerCase();
@@ -60,8 +75,18 @@
   }
   function wget(path, n, t) { return fetch('/api/whoop-data?path=' + encodeURIComponent(path) + '&limit=' + n, { headers: { Authorization: 'Bearer ' + t.access } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   V.whoopConnected = function () { var r = rawTok(); return !!(r && r.access); };
+  // Sin WHOOP conectado en este navegador, usa la conexión del servidor.
+  function serverWhoop(n) {
+    var s = V.secret(); if (!s) return Promise.resolve(null);
+    var to = V.dayKey();
+    return fetch('/api/sync-state?resource=whoop-days&from=' + V.addDays(to, -(Math.min(31, n) - 1)) + '&to=' + to, { headers: { 'x-dashboard-secret': s } })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
+        if (!j || !j.days) return null;
+        return Object.keys(j.days).sort().reverse().map(function (k) { var d = j.days[k]; return { date: k, sleepH: d.sleepHours, sleepPerf: d.sleepPerformancePct, rec: d.recoveryPct, hrv: d.hrvMs, rhr: d.restingHr }; });
+      });
+  }
   V.whoopDays = function (n) {
-    return whoopToken().then(function (t) { if (!t) return null; return Promise.all([wget('/recovery', n, t), wget('/activity/sleep', n, t)]).then(function (res) {
+    return whoopToken().then(function (t) { if (!t) return serverWhoop(n); return Promise.all([wget('/recovery', n, t), wget('/activity/sleep', n, t)]).then(function (res) {
       var rec = (res[0] && res[0].records) || [], sl = (res[1] && res[1].records) || [], out = {};
       sl.forEach(function (s) {
         if (!s.score || s.nap) return;
