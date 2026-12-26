@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script src="guard.js"></script>
 <script src="lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080a">
@@ -133,7 +134,7 @@
 
   V.whenReady(function () {
     V.rhythm().then(function (r) {
-      if (!r) { $('day').innerHTML = '<div class="v-empty">Sin conexión al plan todavía (abre Row desde tu dominio principal).</div>'; return; }
+      if (!r) { $('day').innerHTML = '<div class="v-empty">No pude leer tu plan. Recarga en un momento.</div>'; return; }
       rh = r; sel = today; paintStrip(); paintDay(); paintSide();
       $('day').onclick = function (e) { var h = e.target.closest('.pl-head'); if (!h) return; var c = h.parentNode, open = !c.classList.contains('open'); c.classList.toggle('open', open); h.setAttribute('aria-expanded', open ? 'true' : 'false'); };
       $('strip').onclick = function (e) { var b = e.target.closest('[data-d]'); if (!b) return; sel = b.dataset.d; paintStrip(); paintDay(); };

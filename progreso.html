@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script src="guard.js"></script>
 <script src="lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080a">
@@ -108,10 +109,11 @@
     var ivP = fetch('/api/sync-state?resource=intervals-rides&from=' + V.addDays(to, -83) + '&to=' + to, { headers: h }).then(function (r) { return r.json(); }).catch(function () { return {}; });
     V.swr('progreso', function () { return Promise.all([V.garmin(from, to), ivP]).then(function (r) { if (r[0] && r[0].failed) r.failed = true; return r; }); }, function (r) {
       var acts = r[0] || [], iv = r[1] || {};
+      if (r.failed && !acts.length) throw new Error('garmin');
       paintMarks(acts, iv.rides || [], !!iv.ok);
       paintVol(acts, to);
       paintSeason(acts, to);
-    }).catch(function () { $('marks').innerHTML = '<div class="v-empty">No pude cargar tus datos.</div>'; $('vol').innerHTML = ''; $('season').innerHTML = ''; });
+    }).catch(function () { $('marks').innerHTML = '<div class="v-empty">No pude leer Garmin. Recarga en un momento.</div>'; $('vol').innerHTML = $('season').innerHTML = '<div class="v-empty">Sin datos por ahora.</div>'; });
   });
 })();
 </script>

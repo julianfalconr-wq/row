@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <!-- Not deferred, on purpose and first — see lock.js's own header
      comment. Matches main.html/gym.html's exact head ordering. -->
+<script src="guard.js"></script>
 <script src="lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050506">
@@ -1062,7 +1063,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const box = $('moversBody');
     const srv = await fetchServerWhoop(addDaysKey(fromKey, -1), toKey);
     if (my !== loadMovers.seq) return;
-    if (!srv) { box.innerHTML = '<div class="trend-none"><span>No pude leer WHOOP.</span></div>'; return; }
+    if (!srv) { $('moversSub').textContent = 'Sin conexión con WHOOP'; box.innerHTML = '<div class="trend-none"><span>No pude leer WHOOP. Recarga para intentar otra vez.</span></div>'; return; }
     const days = datesFromTo(fromKey, toKey).map((k) => ({ k, t: srv[k] || {}, y: srv[addDaysKey(k, -1)] || {} })).filter((d) => d.t.recoveryPct != null);
     $('moversSub').textContent = days.length + ' días con datos';
     const strains = days.map((d) => d.y.strain).filter((v) => v != null).sort((a, b) => a - b), mid = strains.length ? strains[Math.floor(strains.length / 2)] : null;

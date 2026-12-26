@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script src="guard.js"></script>
 <script src="lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080a">
@@ -55,7 +56,8 @@
       if (cur !== p) return;
       d.from = from0; d.to = to0; d.a = (d.a || []).filter(function (x) { return (x.startLocal || '').slice(0, 10) >= from0; });
       var a = d.a;
-      if (!V.secret()) { $('sum').innerHTML = '<div class="v-empty">Sin conexión a Garmin todavía (abre Row desde tu dominio principal).</div>'; $('bars').innerHTML = ''; $('list').innerHTML = ''; return; }
+      if (!V.secret()) { $('sum').innerHTML = '<div class="v-empty">No puedo leer Garmin sin la clave de Row.</div>'; $('bars').innerHTML = ''; $('list').innerHTML = ''; return; }
+      if (d.failed && !a.length) { $('sum').innerHTML = '<div class="v-empty">No pude leer Garmin. Recarga en un momento.</div>'; $('bars').innerHTML = $('list').innerHTML = '<div class="v-empty">Sin datos por ahora.</div>'; return; }
       var min = 0, km = 0; a.forEach(function (x) { min += x.durationMin || 0; km += (x.distanceMeters || 0) / 1000; });
       $('sum').innerHTML = '<div><b>' + V.fmtH(min) + '</b><span>Tiempo de entreno</span></div><div><b><span data-count="' + Math.round(km) + '">' + Math.round(km) + '</span><small> km</small></b><span>Distancia</span></div><div><b><span data-count="' + a.length + '">' + a.length + '</span></b><span>Sesiones</span></div>';
       var bk = bucket(p, d.from, d.to), idx = {}; bk.b.forEach(function (x, i) { idx[x.k] = i; });
@@ -97,7 +99,7 @@
     }).join('');
   }
   function form(msg) {
-    $('ivBody').innerHTML = '<div class="v-empty" style="text-align:left">' + (msg || 'Pega tu API key de Intervals.icu (Settings → Developer Settings). Se guarda cifrada en el servidor.') + '</div><div style="display:flex;gap:8px;margin-top:8px"><input id="ivKey" type="password" autocomplete="off" placeholder="API key" style="flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff"><button id="ivSave" class="v-tab on" style="padding:10px 14px">Conectar</button></div>';
+    $('ivBody').innerHTML = '<div class="v-empty" style="text-align:left">' + (msg || 'Pega tu API key de Intervals.icu (Settings → Developer Settings). Se guarda cifrada en el servidor.') + '</div><div style="display:flex;gap:8px;margin-top:8px"><input id="ivKey" type="password" size="8" autocomplete="off" placeholder="API key" style="flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff"><button id="ivSave" class="v-tab on" style="padding:10px 14px">Conectar</button></div>';
     $('ivSave').onclick = function () {
       var k = $('ivKey').value.trim(); if (!k) return; $('ivSave').disabled = true;
       fetch('/api/sync-state?resource=intervals', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, secretH()), body: JSON.stringify({ key: k }) })

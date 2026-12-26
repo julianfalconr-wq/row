@@ -8,6 +8,7 @@
      own header comment for the full reasoning (same load-order
      lesson as daylib.js/RowIcons, applied to something that actually
      needs to block, not just be ready in time). -->
+<script src="guard.js"></script>
 <script src="lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050506">
@@ -1951,7 +1952,7 @@ html.ajustes-only .dash-header-gear{display:none!important}
     <div class="gm-card gm-card-tomorrow" id="gmCardTomorrow">
       <div class="gm-header">
         <div class="gm-header-left">
-          <div class="gm-eyebrow" id="tomorrowLabel">Plan tomorrow —</div>
+          <div class="gm-eyebrow" id="tomorrowLabel">Plan de mañana —</div>
           <div class="gm-tomorrow-sub" id="tomorrowLockSub">Write tonight, locked until day-end.</div>
         </div>
         <div class="gm-tomorrow-count" id="gmTomorrowCount">0 planned</div>
@@ -2092,9 +2093,9 @@ html.ajustes-only .dash-header-gear{display:none!important}
   function formatDate(yyyy_mm_dd) {
     const parts = yyyy_mm_dd.split('-').map(Number);
     const d = new Date(parts[0], parts[1] - 1, parts[2]);
-    const wk = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()];
-    const mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
-    return wk + ', ' + mo + ' ' + d.getDate();
+    const wk = ['dom','lun','mar','mié','jue','vie','sáb'][d.getDay()];
+    const mo = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()];
+    return wk + ', ' + d.getDate() + ' ' + mo;
   }
 
   function todayKey()    { return 'goals:' + getActiveDateString(); }
@@ -2532,7 +2533,7 @@ html.ajustes-only .dash-header-gear{display:none!important}
     else                     label.textContent = 'complete';
 
     document.getElementById('todayLabel').textContent =
-      'Today — ' + formatDate(getActiveDateString());
+      'Hoy — ' + formatDate(getActiveDateString());
 
     const bar = document.getElementById('gmBar');
     bar.innerHTML = '';
@@ -2559,7 +2560,7 @@ html.ajustes-only .dash-header-gear{display:none!important}
     const list = getGoals(tomorrowKey());
     document.getElementById('gmTomorrowCount').textContent = list.length + ' planned';
     document.getElementById('tomorrowLabel').textContent =
-      'Plan tomorrow — ' + formatDate(getTomorrowDateString());
+      'Plan de mañana — ' + formatDate(getTomorrowDateString());
   }
 
   function renderListInto(goals, listEl, emptyEl, key, readOnly) {

@@ -8,6 +8,7 @@
      own header comment for the full reasoning (same load-order
      lesson as daylib.js/RowIcons, applied to something that actually
      needs to block, not just be ready in time). -->
+<script src="guard.js"></script>
 <script src="lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0b">
@@ -2957,9 +2958,9 @@ img, video, canvas, svg { max-width: 100%; }
   function todaySplit() { return splitForDateKey(DayLib.effectiveDateKey()); }
   function todayDateLabel() {
     const d = DayLib.parseDateKey(DayLib.effectiveDateKey());
-    const dows = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
-    const mons = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-    return dows[d.getDay()] + ', ' + mons[d.getMonth()] + ' ' + d.getDate();
+    const dows = ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'];
+    const mons = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+    return dows[d.getDay()] + ' ' + d.getDate() + ' ' + mons[d.getMonth()];
   }
   function isRestName(name) { return /^rest\b/i.test(name || ''); }
   function splitLabel(name) {
@@ -3067,9 +3068,9 @@ img, video, canvas, svg { max-width: 100%; }
   function fmtPastDate(dk) {
     const [y, m, d] = dk.split('-').map(Number);
     const dt = new Date(y, m - 1, d);
-    const dows = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
-    const mons = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-    return dows[dt.getDay()] + ' ' + mons[dt.getMonth()] + ' ' + dt.getDate();
+    const dows = ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'];
+    const mons = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+    return dows[dt.getDay()] + ' ' + dt.getDate() + ' ' + mons[dt.getMonth()];
   }
 
   function summarizeDay(daySets) {
@@ -3094,10 +3095,10 @@ img, video, canvas, svg { max-width: 100%; }
     const u = state.units;
 
     const eyebrow = $('poTwDateLabel');
-    const dows = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
-    const mons = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    const dows = ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'];
+    const mons = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
     const d = DayLib.parseDateKey(todayKey);
-    eyebrow.textContent = 'TODAY · ' + dows[d.getDay()] + ', ' + mons[d.getMonth()] + ' ' + d.getDate();
+    eyebrow.textContent = 'TODAY · ' + dows[d.getDay()] + ' ' + d.getDate() + ' ' + mons[d.getMonth()];
 
     $('poTwSetCount').textContent = sum.totalSets;
     $('poTwTotalVol').textContent = Math.round(sum.totalVol).toLocaleString() + ' ' + u + ' lifted';
@@ -4474,8 +4475,8 @@ img, video, canvas, svg { max-width: 100%; }
   }
   function photoFmtDate(key) {
     const d = wtParseKey(key);
-    const mons = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return mons[d.getMonth()] + ' ' + d.getDate();
+    const mons = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+    return d.getDate() + ' ' + mons[d.getMonth()];
   }
   function photoCurrentWeight() {
     const last = wtEntries[wtEntries.length - 1];
@@ -7279,8 +7280,8 @@ img, video, canvas, svg { max-width: 100%; }
   // picking which of the two wordings applies; `transition` is
   // whatever fetchActiveWeekDisciplines/resolveActiveWeekDisciplines
   // returned (null when there is no transition at all this week).
-  const WEEK_TRANSITION_WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const WEEK_TRANSITION_MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WEEK_TRANSITION_WEEKDAY_SHORT = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const WEEK_TRANSITION_MONTH_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   function formatTransitionDate(dateKeyStr) {
     if (!dateKeyStr) return '';
     const d = DayLib.parseDateKey(dateKeyStr);
@@ -7290,8 +7291,8 @@ img, video, canvas, svg { max-width: 100%; }
     if (!transition) return null;
     const newDate = formatTransitionDate(transition.newPlanStartDate);
     return transition.fromPreviousPlan
-      ? 'Finishing last week of the previous plan; new plan starts ' + newDate + '.'
-      : 'New plan starts ' + newDate + '.';
+      ? 'Terminas la última semana del plan anterior; el nuevo empieza el ' + newDate + '.'
+      : 'El plan nuevo empieza el ' + newDate + '.';
   }
   async function fetchActiveWeekDisciplines() {
     const secret = getSecret();
