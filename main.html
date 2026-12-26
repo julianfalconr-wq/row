@@ -1545,6 +1545,14 @@ html.ajustes-only .dash-header-gear{display:none!important}
       <div class="set-divider"></div>
 
       <div class="set-section">
+        <h4>Noticias</h4>
+        <input type="url" id="gsNewsUrl" placeholder="https://…" autocomplete="off" aria-label="Enlace de tu periódico" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:inherit;font-size:16px">
+        <div class="gs-habits-note">El enlace que abre el botón Noticias.</div>
+      </div>
+
+      <div class="set-divider"></div>
+
+      <div class="set-section">
         <h4>Chat</h4>
         <label class="gs-toggle-row">
           <input type="checkbox" id="gsChatEnabled" checked>
@@ -6263,6 +6271,7 @@ document.addEventListener('DOMContentLoaded', function () {
     populateTimezoneOptions(profile.timezone);
     $('gsDayEndTime').value = profile.dayEndTime || '00:00';
     $('gsChatEnabled').checked = profile.chatEnabled !== false;
+    $('gsNewsUrl').value = profile.newsUrl || '';
     const daySchedule = profile.dayRingSchedule || {};
     GS_WEEKDAY_KEYS.forEach((day) => {
       const entry = daySchedule[day] || {};
@@ -6308,6 +6317,7 @@ document.addEventListener('DOMContentLoaded', function () {
   Object.values(gsWeightIds).forEach((id) => $(id).addEventListener('input', updateWeightSum));
   $('generalSettingsSaveBtn').addEventListener('click', async () => {
     if (!updateWeightSum()) { alert('Category weights must sum to 100.'); return; }
+    if ($('gsNewsUrl').value.trim() && !/^https:\/\/\S+$/.test($('gsNewsUrl').value.trim())) { alert('El enlace de Noticias tiene que empezar con https://'); return; }
     const dayRingSchedule = {};
     GS_WEEKDAY_KEYS.forEach((day) => {
       const wakeInput  = $('gsDayRingSchedule').querySelector('input[data-day="' + day + '"][data-field="wake"]');
@@ -6323,6 +6333,7 @@ document.addEventListener('DOMContentLoaded', function () {
       timezone: $('gsTimezone').value || 'auto',
       categoryWeights: {},
       chatEnabled: $('gsChatEnabled').checked,
+      newsUrl: $('gsNewsUrl').value.trim(),
     };
     try { const pv = window.DayLib && window.DayLib.loadProfile().vacation; if (pv) settings.vacation = pv; } catch (e) {}
     Object.keys(gsWeightIds).forEach((k) => { settings.categoryWeights[k] = Number($(gsWeightIds[k]).value) || 0; });

@@ -154,3 +154,8 @@ table.v-t th:last-child,table.v-t td:last-child{padding-right:0}
 .pl-fr{ display:grid; grid-template-columns:74px 1fr; gap:10px; margin:0 0 10px; font-size:13px; line-height:1.5; color:rgba(255,255,255,.75); opacity:0; transform:translateY(8px); transition:opacity .4s, transform .4s; }
 .pl-fr b{ color:#fff; font-weight:600; }
 @media (max-width:640px){ .pl-fr{ grid-template-columns:1fr; gap:2px; } }
+
+/* botón Noticias (junto a Resumen) */
+.news-btn{padding:10px 16px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;font:700 14px var(--font);text-decoration:none;transition:background .2s,transform .15s}
+.news-btn:hover{background:rgba(255,255,255,.14)}
+.news-btn:active{transform:scale(.96)}
