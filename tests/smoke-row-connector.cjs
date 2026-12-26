@@ -105,7 +105,7 @@ const req = (method, query, body, headers) => ({ method, query: query || {}, bod
   check('notification -> 202', res.statusCode === 202);
   res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, auth), res);
   const names = (res.body.result.tools || []).map((t) => t.name);
-  check('tools: two read-only + two narrow writes (set_daily_recommendation, set_daily_summary)', names.join(',') === 'get_daily_brief,get_row_data,set_daily_recommendation,set_daily_summary' && res.body.result.tools.filter((t) => t.name.indexOf('set_') !== 0).every((t) => t.annotations.readOnlyHint) && res.body.result.tools.filter((t) => t.name.indexOf('set_') === 0).every((t) => !t.annotations.readOnlyHint));
+  check('tools: two read-only + three narrow writes', names.join(',') === 'get_daily_brief,get_row_data,set_daily_recommendation,set_daily_summary,update_money' && res.body.result.tools.filter((t) => !/^(set|update)_/.test(t.name)).every((t) => t.annotations.readOnlyHint) && res.body.result.tools.filter((t) => /^(set|update)_/.test(t.name)).every((t) => !t.annotations.readOnlyHint));
   res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_row_data', arguments: { resource: 'nope' } } }, auth), res);
   check('bad tool args -> isError, not a crash', res.statusCode === 200 && res.body.result.isError === true);
   res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'set_daily_recommendation', arguments: { text: 'Hoy: bici suave 20 km.', headline: 'Recuperación alta', date: '2026-12-21' } } }, auth), res);
@@ -122,6 +122,17 @@ const req = (method, query, body, headers) => ({ method, query: query || {}, bod
   check('set_daily_summary rejects a summary without stats/timeline', res.body.result.isError === true);
   res = mockRes(); await handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'set_daily_recommendation', arguments: { text: 'x'.repeat(1300) } } }, auth), res);
   check('set_daily_recommendation rejects long text', res.body.result.isError === true);
+  const M = (args, id) => handler(req('POST', { route: 'mcp' }, { jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'update_money', arguments: args } }, auth), res = mockRes());
+  const shot = { accounts: [{ name: 'Disponible', amount: 100.5 }, { name: 'Guardado', amount: 900, kind: 'saved', rate: 10 }], movements: [{ name: 'Tienda Prueba', amount: -40, cat: 'Comida' }] };
+  await M(shot, 30);
+  check('update_money saves sealed and does not subtract the same screenshot twice', res.body.result.isError === false && res.body.result.structuredContent.total === 1000.5 && appState.money_v1.data.sealed && JSON.stringify(appState.money_v1).indexOf('Tienda Prueba') === -1);
+  await M(shot, 31);
+  res = mockRes(); await sync.default(req('GET', { resource: 'money' }, undefined, { 'x-dashboard-secret': 'dash-secret-123' }), res);
+  check('money: same screenshot again does not duplicate', res.statusCode === 200 && res.body.money.moves.length === 1 && res.body.money.total === 1000.5 && res.body.money.history.length === 1);
+  res = mockRes(); await sync.default(req('GET', { resource: 'money' }, undefined, { 'x-dashboard-secret': 'wrong' }), res);
+  check('money needs the dashboard secret', res.statusCode === 401);
+  await M({ accounts: [{ name: 'x', amount: 'mucho' }] }, 32);
+  check('update_money rejects a bad amount', res.body.result.isError === true);
   check('no plaintext secrets in app_state', !JSON.stringify(appState).includes('dash-secret-123'));
 
   // WHOOP server chain

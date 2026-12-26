@@ -684,7 +684,7 @@ body {
   function isEmbedded() {
     try { return window.self !== window.top; } catch (e) { return true; }
   }
-  function shouldShowChrome() { return !isFinancePage() && !isEmbedded(); }
+  function shouldShowChrome() { return !isEmbedded(); } // Finanzas usa el mismo marco que el resto desde dic 2026
   // Chat is not part of the shared topbar/bottombar chrome — it should
   // show on every real page a person can land on, finance.html included
   // (finance.html only opts out of the topbar/bottombar because it has
