@@ -383,6 +383,8 @@
 import { fetchGarminActivities, GarminError } from '../lib/garmin.js';
 import { readAppState, writeAppState, openJSON, sealJSON, hasServerKey } from '../lib/server-store.js';
 import { whoopDays } from '../lib/whoop-server.js';
+import { addDays, mondayOf, buildStorage, loadBrowserLibs, todayKeyFor, DEFAULT_TZ } from '../lib/day-brief.js';
+import { computeWeek } from '../lib/week-review.js';
 
 const ALLOWED_KEYS = ['gym', 'finance', 'dailystack'];
 const MAX_BODY_CHARS = 20000; // generous ceiling for a "summary" — guards against accidental raw dumps
@@ -841,6 +843,53 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, days: await whoopDays(from, to, 'America/Mexico_City') });
     } catch (e) {
       return res.status(502).json({ error: 'whoop_unavailable' });
+    }
+  }
+
+  // GET /api/sync-state?resource=week-review[&week=YYYY-MM-DD]
+  //   (auth: x-dashboard-secret header)
+  // The weekly review shown in resumen.html, computed from stored data with no
+  // AI call. `week` is any day of the week wanted; default the current one.
+  // A source that fails is listed in `missing`, never shown as a zero.
+  if (resource === 'week-review') {
+    if (!checkAuth(req, res)) return;
+    if (req.method !== 'GET') return res.status(405).json({ error: 'method not allowed' });
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) return res.status(500).json({ error: 'missing SUPABASE_URL / SUPABASE_SERVICE_KEY' });
+    const asked = req.query.week;
+    if (asked && !DATE_RE.test(asked)) return res.status(400).json({ error: 'week must be YYYY-MM-DD' });
+    res.setHeader('Cache-Control', 'no-store');
+    const missing = [];
+    const soft = async (label, fn, fallback) => { try { return await fn(); } catch (e) { missing.push(label); return fallback; } };
+    try {
+      const [profile, health, coach, cronoLocal, crono, habitRaw, rhythm] = await Promise.all([
+        soft('settings', () => getConfigRow('general'), null),
+        soft('agua', () => readAppState('health'), null), soft('row', () => readAppState('po-coach'), null),
+        soft('metas', () => readAppState('cronometer-local'), null), soft('comida', () => readAppState('cronometer'), null),
+        soft('habitos', () => getHabitConfig(), null), soft('plan', () => getWeeklyRhythm(), null),
+      ]);
+      const prof = Object.assign({}, profile || {}, { timezone: DEFAULT_TZ });
+      const libs = loadBrowserLibs(buildStorage([health && health.data, coach && coach.data, cronoLocal && cronoLocal.data, { 'dashboard:general_settings': prof }]));
+      const today = todayKeyFor(libs, prof, DEFAULT_TZ);
+      const monday = mondayOf(asked && asked < today ? asked : today), from = addDays(monday, -7), end = addDays(monday, 6), to = end < today ? end : today;
+      const span = []; for (let k = monday; k <= to; k = addDays(k, 1)) span.push(k);
+      const [rows, whoop, garmin, restr] = await Promise.all([
+        soft('habitos', () => getDailyHabitsRange(from, to), []),
+        soft('whoop', async () => Object.assign({}, ...(await Promise.all([whoopDays(from, addDays(monday, -1), DEFAULT_TZ), whoopDays(monday, to, DEFAULT_TZ)]))), {}),
+        soft('garmin', () => { if (!process.env.GARMIN_PERSONAL_API_KEY) throw new Error('no key'); return fetchGarminActivities(process.env.GARMIN_PERSONAL_API_KEY, from, to); }, []),
+        soft('restricciones', () => Promise.all(span.map((k) => getActiveRestrictions(k))), []),
+      ]);
+      const raw = habitRaw && Array.isArray(habitRaw.habits) && habitRaw.habits.length ? habitRaw : libs.ScoreLib.defaultHabitConfig();
+      const entriesByDate = {}; rows.forEach((r) => { entriesByDate[r.date] = r.entries || {}; });
+      const pc = (coach && coach.data) || {};
+      const week = computeWeek({
+        monday, today, libs, missing: [...new Set(missing)], whoop, garmin, rhythm: rhythm || {},
+        scoreCtx: { crono: crono && crono.data, habitConfig: { habits: raw.habits.map(libs.ScoreLib.normalizeHabit) }, entriesByDate, weights: prof.categoryWeights || libs.DayLib.DEFAULT_PROFILE.categoryWeights },
+        rowActivities: Array.isArray(pc.po_coach_activities) ? pc.po_coach_activities : [], workoutDone: pc.po_coach_workout_done || {},
+        sickRanges: [].concat(...restr).filter((r) => r && (r.scope === 'enfermo' || /^ENFERMO/.test(r.text || ''))).map((r) => ({ from: r.starts_on, to: r.ends_on })),
+      });
+      return res.status(200).json({ ok: true, week });
+    } catch (e) {
+      return res.status(500).json({ error: 'week_unexpected' });
     }
   }
 

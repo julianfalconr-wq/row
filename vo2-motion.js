@@ -115,7 +115,7 @@
     var a = c.querySelector(ACT); if (!a || !c.offsetWidth) return;
     var cs = getComputedStyle(c); if (cs.position === 'static') c.style.position = 'relative';
     var sl = c.querySelector(':scope > .v-slider');
-    var fresh = !sl;
+    var fresh = !sl, L0 = c.__vsLast;
     if (fresh) { sl = document.createElement('i'); sl.className = 'v-slider'; c.insertBefore(sl, c.firstChild); c.classList.add('v-sliding'); }
     var x = a.offsetLeft, y = a.offsetTop, w = a.offsetWidth, h = a.offsetHeight;
     if (fresh) {
@@ -126,6 +126,7 @@
       sl.style.transition = '';
     }
     sl.style.width = w + 'px'; sl.style.height = h + 'px'; sl.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    if (c.scrollWidth > c.clientWidth + 4 && (!L0 || L0.x !== x)) c.scrollTo({ left: x - (c.clientWidth - w) / 2, behavior: reduce || !L0 ? 'auto' : 'smooth' });
     c.__vsLast = { x: x, y: y, w: w, h: h };
   }
   var segQ = false;

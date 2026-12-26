@@ -18,6 +18,8 @@
 <script src="vo2-core.js"></script>
 <link rel="stylesheet" href="habits-ui.css">
 <script src="habits-ui.js"></script>
+<link rel="stylesheet" href="week-ui.css">
+<script src="week-ui.js"></script>
 <link rel="stylesheet" href="vo2-pages.css">
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
 <link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
@@ -60,9 +62,9 @@
 .rs-day.s{border:0;color:#1a1409}
 .rs-lg{display:flex;gap:6px 10px;align-items:center;margin-top:12px;font-size:12px;color:var(--mut);font-weight:500;flex-wrap:wrap}
 .rs-lg i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:4px;vertical-align:-2px}
-.rs-tabs{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:999px;background:rgba(0,0,0,.35);box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.09)}
-.rs-tabs::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;background:linear-gradient(180deg,#FFE9A6,#F2C94C 60%,#d9a92e);transform:translateX(calc(var(--x,0)*100%));transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
-.rs-tabs button{all:unset;box-sizing:border-box;position:relative;min-width:88px;padding:9px 16px;text-align:center;font:700 14px Inter,sans-serif;color:rgba(255,255,255,.65);cursor:pointer;transition:color .3s}
+.rs-tabs{position:relative;display:inline-grid;grid-template-columns:repeat(var(--n,2),1fr);padding:4px;border-radius:999px;background:rgba(0,0,0,.35);box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.09)}
+.rs-tabs::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n,2));border-radius:999px;background:linear-gradient(180deg,#FFE9A6,#F2C94C 60%,#d9a92e);transform:translateX(calc(var(--x,0)*100%));transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+.rs-tabs button{all:unset;box-sizing:border-box;position:relative;min-width:84px;padding:9px 16px;text-align:center;font:700 14px Inter,sans-serif;color:rgba(255,255,255,.65);cursor:pointer;transition:color .3s}
 .rs-tabs button.on{color:#17130a}
 .rs-ctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px}.rs-ctl .rs-go{margin:0}
 .rs-ojo{background:linear-gradient(135deg,#f3d77a,#c89a30);color:#1a1409;border-radius:22px;padding:18px 20px;font-size:clamp(16px,2.6vw,20px);font-weight:800;box-shadow:0 14px 30px rgba(0,0,0,.35);margin-bottom:14px}
@@ -113,7 +115,7 @@
 
   root.addEventListener('click', function (ev) {
     var t = ev.target.closest && ev.target.closest('button[data-view]');
-    if (t) { VIEW = +t.getAttribute('data-view'); render(VIEWS[VIEW].res); }
+    if (t) { VIEW = +t.getAttribute('data-view'); show(); }
   });
 
   var VIEWS = [], VIEW = 0, PREV = 0;
@@ -124,7 +126,27 @@
     var out = [];
     if (main) out.push({ label: 'Hoy', res: main });
     if (nx && nx.date > today) out.push({ label: 'Mañana', res: nx });
+    out.push({ label: 'Semana', week: true });
     return out;
+  }
+
+  function show() {
+    var v = VIEWS[VIEW];
+    try { history.replaceState(null, '', v.week ? '#semana' : location.pathname + location.search); } catch (e) {}
+    if (v.week) renderWeek(); else render(v.res);
+  }
+  function slide() {
+    var tb = root.querySelector('.rs-tabs');
+    if (tb) requestAnimationFrame(function () { requestAnimationFrame(function () { tb.style.setProperty('--x', VIEW); PREV = VIEW; }); });
+  }
+  function tabs() {
+    return VIEWS.length < 2 ? '' : '<div class="rs-tabs" style="--x:' + PREV + ';--n:' + VIEWS.length + '">' + VIEWS.map(function (v, i) { return '<button type="button" data-view="' + i + '"' + (i === VIEW ? ' class="on"' : '') + '>' + v.label + '</button>'; }).join('') + '</div>';
+  }
+  function renderWeek() {
+    var d = V.daysToRace();
+    root.innerHTML = '<div class="rs-top"><div>Resumen semanal</div><div>' + d + ' días · Ixtapa 15 may</div></div><h1>TU SEMANA</h1><div class="rs-ctl">' + tabs() + '</div><div class="wk"></div>';
+    WeekUI.mount(root.querySelector('.wk'));
+    slide();
   }
 
   function render(res) {
@@ -134,7 +156,7 @@
     h += '<div class="rs-top"><div>' + esc(s.date_label) + '</div><div>' + esc(s.race_label) + '</div></div>';
     h += '<h1>' + esc(s.title || 'Resumen del día') + '</h1>';
     h += '<div class="rs-ctl">';
-    if (VIEWS.length > 1) h += '<div class="rs-tabs" style="--x:' + PREV + '">' + VIEWS.map(function (v, i) { return '<button type="button" data-view="' + i + '"' + (i === VIEW ? ' class="on"' : '') + '>' + v.label + '</button>'; }).join('') + '</div>';
+    h += tabs();
     h += NAV + '</div>';
     h += '<div class="rs-row rs-stats">' + (s.stats || []).map(function (x) {
       var none = /^(—|-|)$/.test(String(x.v == null ? '' : x.v).trim());
@@ -164,8 +186,7 @@
     if (s.ojo) h += '<div class="rs-ojo">' + esc(s.ojo) + '</div>';
     root.innerHTML = h;
     placeHabits();
-    var tb = root.querySelector('.rs-tabs');
-    if (tb) requestAnimationFrame(function () { requestAnimationFrame(function () { tb.style.setProperty('--x', VIEW); PREV = VIEW; }); });
+    slide();
   }
 
   function empty(msg) { root.innerHTML = '<div class="rs-card"><div class="rs-empty">' + esc(msg) + '</div></div>' + NAV; }
@@ -178,8 +199,8 @@
       .then(function (j) {
         if (!j || !j.ok) return empty('No pude leer el resumen. Intenta de nuevo en un momento.');
         VIEWS = views(j);
-        if (!VIEWS.length) return empty('Todavía no hay resumen guardado. Aparece cuando corre la tarea de la mañana.');
-        try { render(VIEWS[0].res); } catch (e) { empty('El resumen guardado tiene un formato que no pude mostrar.'); }
+        if (location.hash === '#semana') { VIEW = PREV = VIEWS.length - 1; return show(); }
+        try { show(); } catch (e) { empty('El resumen guardado tiene un formato que no pude mostrar.'); }
       })
       .catch(function () { empty('Sin conexión. Intenta de nuevo en un momento.'); });
   }

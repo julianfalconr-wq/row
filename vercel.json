@@ -5,6 +5,10 @@
     "api/mcp.js": {
       "includeFiles": "{daylib.js,cronometer-lib.js,score-lib.js}",
       "maxDuration": 30
+    },
+    "api/sync-state.js": {
+      "includeFiles": "{daylib.js,cronometer-lib.js,score-lib.js}",
+      "maxDuration": 30
     }
   },
   "rewrites": [
