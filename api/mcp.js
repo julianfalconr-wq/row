@@ -15,15 +15,17 @@
 // The ONLY writes are set_daily_recommendation (one short text for today,
 // app_state key coach_rec_v1) and set_daily_summary (the visual summary
 // shown by resumen.html, stored ENCRYPTED under coach_summary_v1 because
-// app_state is readable with the public key). Nothing else can be written.
+// app_state is readable with the public key), and update_money (Finanzas,
+// also encrypted, under money_v1). Nothing else can be written.
 //
 // Env: ROW_SERVER_KEY, DASHBOARD_SECRET, SUPABASE_URL,
 // SUPABASE_SERVICE_KEY, GARMIN_PERSONAL_API_KEY, WHOOP_* (see libs).
 // =============================================================
 import crypto from 'node:crypto';
-import { signBlob, verifyBlob, readAppState, writeAppState, hasServerKey, sealJSON } from '../lib/server-store.js';
+import { signBlob, verifyBlob, readAppState, writeAppState, hasServerKey, sealJSON, openJSON } from '../lib/server-store.js';
 import { buildDailyBrief, DEFAULT_TZ, addDays } from '../lib/day-brief.js';
 import { whoopDays } from '../lib/whoop-server.js';
+import { MONEY_KEY, CATS, applyMoney, viewMoney } from '../lib/money.js';
 
 const ACCESS_TTL_MS = 60 * 60 * 1000;
 const REFRESH_TTL_MS = 180 * 24 * 3600 * 1000;
@@ -206,11 +208,11 @@ export const TOOLS = [
   {
     name: 'get_row_data',
     title: 'Leer datos de Row',
-    description: 'Read one kind of Row data (read-only). resource: plans | weekly-rhythm | training-availability | restrictions | race-checklist | activity-types | habit-config | general-settings | daily-habits (from/to) | garmin-activities (from/to, max 31 days) | whoop (from/to: recovery, HRV, sleep, strain per day) | training (Full Body/PPL routines, exercises, logged sets, activities and workouts done in from/to) | health (water and Daily Stack in from/to) | cronometer (daily nutrition rows in from/to).',
+    description: 'Read one kind of Row data (read-only). resource: money (Finanzas: balances, movements, goals) | plans | weekly-rhythm | training-availability | restrictions | race-checklist | activity-types | habit-config | general-settings | daily-habits (from/to) | garmin-activities (from/to, max 31 days) | whoop (from/to: recovery, HRV, sleep, strain per day) | training (Full Body/PPL routines, exercises, logged sets, activities and workouts done in from/to) | health (water and Daily Stack in from/to) | cronometer (daily nutrition rows in from/to).',
     inputSchema: {
       type: 'object',
       properties: {
-        resource: { type: 'string', enum: ['plans', 'weekly-rhythm', 'training-availability', 'restrictions', 'race-checklist', 'activity-types', 'habit-config', 'general-settings', 'daily-habits', 'garmin-activities', 'whoop', 'training', 'health', 'cronometer'] },
+        resource: { type: 'string', enum: ['money', 'plans', 'weekly-rhythm', 'training-availability', 'restrictions', 'race-checklist', 'activity-types', 'habit-config', 'general-settings', 'daily-habits', 'garmin-activities', 'whoop', 'training', 'health', 'cronometer'] },
         from: { type: 'string', description: 'YYYY-MM-DD (inclusive)' },
         to: { type: 'string', description: 'YYYY-MM-DD (inclusive)' },
       },
@@ -250,7 +252,41 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: 'update_money',
+    title: 'Actualizar Finanzas en Row',
+    description: 'Updates Row\'s Finanzas page from a bank screenshot or what Julián says in chat. accounts = the FULL list of his accounts with their current balance in MXN (it replaces the balance of that day; omit it to leave the balance alone). movements = recent payments (negative = spent, positive = received); repeated ones are skipped. Only use numbers he gave or that are readable in his screenshot; never card or account numbers. It records data; it cannot move money.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        accounts: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, amount: { type: 'number' }, kind: { type: 'string', enum: ['free', 'saved'], description: 'saved = apartados / rendimientos; counts toward goals' }, rate: { type: 'number', description: 'Annual yield % if shown' } }, required: ['name', 'amount'], additionalProperties: false } },
+        movements: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, amount: { type: 'number' }, at: { type: 'string', description: 'YYYY-MM-DD or ISO date-time' }, cat: { type: 'string', enum: CATS } }, required: ['name', 'amount'], additionalProperties: false } },
+        note: { type: 'string', description: 'Short reason for a big change, in his words.' },
+        at: { type: 'string', description: 'When the balance was true. Default now.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ];
+
+async function readMoney() {
+  if (!hasServerKey()) throw new Error('server key not configured');
+  const row = await readAppState(MONEY_KEY), sealed = row && row.data && row.data.sealed;
+  const state = sealed ? openJSON(sealed) : null;
+  if (sealed && !state) throw new Error('money_unreadable');
+  return state;
+}
+async function updateMoney(args) {
+  if (!args.accounts && !args.movements) throw new Error('accounts or movements is required');
+  let s = await readMoney();
+  if (args.accounts) s = applyMoney(s, { op: 'balance', accounts: args.accounts, note: args.note, at: args.at });
+  if (args.movements) s = applyMoney(s, { op: 'moves', dedupe: true, within: !!args.accounts, moves: args.movements });
+  delete s._added;
+  await writeAppState(MONEY_KEY, { sealed: sealJSON(s), writtenAt: new Date().toISOString() });
+  const v = viewMoney(s);
+  return { ok: true, total: v.total, asOf: v.asOf, goals: v.goals };
+}
 
 async function internalGet(origin, p) {
   const r = await fetch(origin + p, { headers: { 'x-dashboard-secret': process.env.DASHBOARD_SECRET || '' } });
@@ -270,6 +306,7 @@ const inRange = (k, r) => k >= r.from && k <= r.to;
 
 async function readResource(origin, args) {
   const res = args.resource;
+  if (res === 'money') return { ok: true, money: viewMoney(await readMoney()) };
   const simple = ['plans', 'weekly-rhythm', 'training-availability', 'restrictions', 'race-checklist', 'activity-types', 'habit-config', 'general-settings'];
   if (res === 'restrictions') { const r = rangeOf(args, 1); return internalGet(origin, '/api/sync-state?resource=restrictions&asOf=' + r.to); }
   if (simple.indexOf(res) !== -1) return internalGet(origin, '/api/sync-state?resource=' + res);
@@ -370,10 +407,11 @@ async function callTool(origin, name, args) {
   if (name === 'get_row_data') return readResource(origin, args);
   if (name === 'set_daily_recommendation') return setRecommendation(args);
   if (name === 'set_daily_summary') return setSummary(args);
+  if (name === 'update_money') return updateMoney(args);
   throw new Error('unknown tool ' + name);
 }
 
-const INSTRUCTIONS = 'Row is Julián Falcón\'s personal training/health dashboard (triathlete, 16, Mexico City). This connector is read-only except set_daily_recommendation (today\'s coach recommendation shown on Row\'s Hoy page, Spanish, short, direct) and set_daily_summary (the data of the daily visual summary shown on Row\'s Resumen screen). For a morning message call get_daily_brief; use get_row_data for details. Dates are YYYY-MM-DD in America/Mexico_City.';
+const INSTRUCTIONS = 'Row is Julián Falcón\'s personal training/health dashboard (triathlete, 16, Mexico City). This connector is read-only except update_money (Finanzas balances and movements), set_daily_recommendation (today\'s coach recommendation shown on Row\'s Hoy page, Spanish, short, direct) and set_daily_summary (the data of the daily visual summary shown on Row\'s Resumen screen). For a morning message call get_daily_brief; use get_row_data for details. Dates are YYYY-MM-DD in America/Mexico_City.';
 
 async function rpc(origin, msg) {
   const id = msg.id;

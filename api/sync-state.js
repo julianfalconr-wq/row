@@ -385,6 +385,7 @@ import { readAppState, writeAppState, openJSON, sealJSON, hasServerKey } from '.
 import { whoopDays } from '../lib/whoop-server.js';
 import { addDays, mondayOf, buildStorage, loadBrowserLibs, todayKeyFor, DEFAULT_TZ } from '../lib/day-brief.js';
 import { computeWeek } from '../lib/week-review.js';
+import { MONEY_KEY, applyMoney, viewMoney } from '../lib/money.js';
 
 const ALLOWED_KEYS = ['gym', 'finance', 'dailystack'];
 const MAX_BODY_CHARS = 20000; // generous ceiling for a "summary" — guards against accidental raw dumps
@@ -919,6 +920,29 @@ export default async function handler(req, res) {
     } catch (e) {
       return res.status(500).json({ error: 'summary_unexpected' });
     }
+  }
+
+  // Finanzas (auth: header x-dashboard-secret). Se guarda CIFRADO.
+  //   GET  ?resource=money            -> { money }
+  //   POST ?resource=money { op, … }  -> aplica una operación (lib/money.js) y devuelve { money }
+  if (resource === 'money') {
+    if (!checkAuth(req, res)) return;
+    if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
+    if (!hasServerKey()) return res.status(500).json({ error: 'server key not configured' });
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const row = await readAppState(MONEY_KEY), sealed = row && row.data && row.data.sealed;
+      let state = sealed ? openJSON(sealed) : null;
+      if (sealed && !state) return res.status(500).json({ error: 'money_unreadable' }); // nunca pisar lo que no se pudo abrir
+      if (req.method === 'POST') {
+        let body = req.body;
+        if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
+        try { state = applyMoney(state, body); } catch (e) { return res.status(400).json({ error: e.message }); }
+        delete state._added;
+        await writeAppState(MONEY_KEY, { sealed: sealJSON(state), writtenAt: new Date().toISOString() });
+      }
+      return res.status(200).json({ ok: true, money: viewMoney(state) });
+    } catch (e) { return res.status(500).json({ error: 'money_unexpected' }); }
   }
 
   // Intervals.icu (MyWhoosh llega aquí). La API key la escribe Julián en Row; se guarda
