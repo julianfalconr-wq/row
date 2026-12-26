@@ -1476,7 +1476,7 @@ document.addEventListener('DOMContentLoaded', function () {
     $('planMultiList').innerHTML = others.map((p) => (
       '<div class="plan-multi-row">' +
         '<div class="plan-multi-row-head">' +
-          '<span class="plan-multi-desc">' + escapeHtml(p.goalDescription) + ' <span style="color:var(--text-tertiary)">· started ' + escapeHtml(p.startDate || '—') + '</span></span>' +
+          '<span class="plan-multi-desc">' + escapeHtml(p.goalDescription) + ' <span style="color:var(--text-tertiary)">· desde ' + escapeHtml(p.startDate || '—') + '</span></span>' +
           '<div class="plan-multi-actions">' +
             '<button type="button" class="plan-multi-btn" data-id="' + escapeHtml(p.id) + '" data-status="completed">Marcar como completado</button>' +
             '<button type="button" class="plan-multi-btn" data-id="' + escapeHtml(p.id) + '" data-status="abandoned">Abandonar</button>' +
