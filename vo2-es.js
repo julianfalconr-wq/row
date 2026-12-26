@@ -83,7 +83,7 @@
     'new day name:': 'Nombre del nuevo día:', 'new gym name:': 'Nombre del nuevo gimnasio:', 'push for more': 'Sube la carga',
     'rest day': 'Día de descanso', 'skip this one': 'Omitir este', 'weekly rhythm updated': 'Ritmo semanal actualizado',
     'easy volume': 'Volumen fácil', 'long session': 'Sesión larga', 'best reps': 'Mejores reps',
-    'e.g. incline db press': 'p. ej. Press inclinado con mancuernas', 'e.g. push day a': 'p. ej. Día de empuje A',
+    'e.g. incline db press': 'p. ej. Press inclinado con mancuernas', 'e.g. push day a': 'p. ej. Push A',
     /* ---- nombres de tus hábitos (solo lo que se ve; tus datos no cambian) ---- */
     'slept early & woke early': 'Dormir y despertar temprano', 'brush teeth (am + pm)': 'Lavarme los dientes (mañana + noche)',
     '1h focused productivity': '1h de productividad', 'screen time under 6h': 'Pantalla menos de 6 h',
@@ -183,7 +183,7 @@
     'app lock': 'Bloqueo de la app', 'change pin': 'Cambiar PIN', 'saved ✓': 'Guardado ✓'
   });
   Object.assign(D, {
-    'push': 'Empuje', 'pull': 'Jalón', 'legs': 'Piernas', 'explosive': 'Explosivo', 'full body': 'Cuerpo completo', 'remove': 'Quitar', 'auto': 'Auto',
+    'push': 'Push', 'pull': 'Pull', 'legs': 'Legs', 'explosive': 'Explosive', 'full body': 'Full Body', 'no strength today': 'Sin fuerza hoy', 'start here': 'Empieza aquí', 'protein %': 'Proteína %', 'calories %': 'Calorías %', 'recovery %': 'Recuperación %', 'sleep %': 'Sueño %', 'remove': 'Quitar', 'auto': 'Auto',
     'rest': 'Descanso', 'easy': 'Fácil', 'interval': 'Intervalos', 'long': 'Largo', 'brick': 'Brick', 'week': 'Semana', 'easy merged': 'fácil combinado',
     '+ add a second session': '+ Añadir una segunda sesión', 'long run cap': 'Tope de carrera larga',
     '+ add a date-range override': '+ Añadir un cambio por rango de fechas',
@@ -207,6 +207,12 @@
     [/^\+ Exercise \((.+) h\/wk\)$/i, function (m) { return '+ Ejercicio (' + m[1] + ' h/sem)'; }],
     [/^\+ Caffeine \((.+) mg\/day\)$/i, function (m) { return '+ Cafeína (' + m[1] + ' mg/día)'; }],
     [/^(\d+) day streak$/i, function (m) { return m[1] + (m[1] === '1' ? ' día de racha' : ' días de racha'); }],
+    [/^(\d+) of (\d+) days logged$/i, function (m) { return m[1] + ' de ' + m[2] + ' días registrados'; }],
+    [/^(\d+) of (\d+) days with recovery data$/i, function (m) { return m[1] + ' de ' + m[2] + ' días con datos'; }],
+    [/^(\d+) of (\d+) days synced(?: —.*)?$/i, function (m) { return m[1] + ' de ' + m[2] + ' días con datos'; }],
+    [/^(\d+) sessions? across (\d+) weeks?$/i, function (m) { return m[1] + (m[1] === '1' ? ' sesión' : ' sesiones') + ' en ' + m[2] + (m[2] === '1' ? ' semana' : ' semanas'); }],
+    [/^(\d+) sessions? with (distance logged|pace data)$/i, function (m) { return m[1] + (m[1] === '1' ? ' sesión' : ' sesiones'); }],
+    [/^(\d+) logged entr(?:y|ies)$/i, function (m) { return m[1] + (m[1] === '1' ? ' registro' : ' registros'); }],
     [/^(\d+) of (\d+) sessions$/i, function (m) { return m[1] + ' de ' + m[2] + ' sesiones'; }],
     [/^(\d+) entries$/i, function (m) { return m[1] + ' registros'; }],
     [/^(\d+) photos?$/i, function (m) { return m[1] + (m[1] === '1' ? ' foto' : ' fotos'); }],
@@ -254,6 +260,7 @@
     if (core === core.toUpperCase() && /[A-Z]{3}/.test(core)) out = out.toUpperCase();
     return m[1] + out + m[3];
   }
+  window.rowEs = tr;
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, NOSCRIPT: 1, CODE: 1 };
   var busy = false;
   function node(n) {

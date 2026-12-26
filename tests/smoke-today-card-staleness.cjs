@@ -328,7 +328,7 @@ async function runPart2() {
     if (consoleErrors.length) fail('Case 5: page load produced console error(s): ' + consoleErrors.join(' | '));
     console.log('\n--- Case 5 "stale date" text dump ---');
     console.log('ttText=' + JSON.stringify(window.document.getElementById('ttText').textContent));
-    if (window.document.getElementById('ttText').textContent !== 'Tap refresh for today\'s pick.') {
+    if (window.document.getElementById('ttText').textContent !== '') {
       fail('THE EXACT ASSERTION REQUESTED: Case 5 — a cache from a different day must be dropped, got ' + JSON.stringify(window.document.getElementById('ttText').textContent));
     } else {
       ok('Case 5: a cached entry from a different day is dropped, same as before this feature existed');

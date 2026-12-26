@@ -45,7 +45,7 @@
     <section class="v-card v-c5"><h3>Check-in de la mañana</h3><div id="chk"></div></section>
     <section class="v-card v-c7"><h3>Hoy</h3><div id="now"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c12"><h3>Últimos 10 días</h3><div class="v-scroll" id="tbl"><div class="v-empty">Cargando…</div></div></section>
-    <section class="v-card v-c12"><h3>HRV (ms)</h3><div id="spark"></div></section>
+    <section class="v-card v-c12"><h3>HRV (ms)</h3><div id="spark"><div class="v-empty">Cargando…</div></div></section>
     <section class="v-card v-c12"><h3>Todo lo que da WHOOP</h3><div id="whoopFull"></div></section>
   </div>
 </div>
@@ -57,9 +57,10 @@
 
   function paintCheck() {
     var v = {}; try { v = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
-    $('chk').innerHTML = F.map(function (f) { return '<div class="v-slider"><label><span>' + f[1] + '</span><b id="o_' + f[0] + '">' + (v[f[0]] || '—') + '</b></label><input type="range" min="1" max="5" step="1" value="' + (v[f[0]] || 3) + '" data-f="' + f[0] + '"></div>'; }).join('') + '<div class="v-muted" style="margin-top:6px">1 = muy mal · 5 = muy bien. Se guarda en este dispositivo.</div>';
+    $('chk').innerHTML = F.map(function (f) { return '<div class="v-slider"><label><span>' + f[1] + '</span><b id="o_' + f[0] + '">' + (v[f[0]] || '—') + '</b></label><input type="range" min="1" max="5" step="1" value="' + (v[f[0]] || 3) + '" class="' + (v[f[0]] ? '' : 'un') + '" data-f="' + f[0] + '"></div>'; }).join('') + '<div class="v-muted" style="margin-top:6px">1 = muy mal · 5 = muy bien. Se guarda en este dispositivo.</div>';
+    $('chk').onclick = function (e) { if (e.target.classList.contains('un')) e.target.dispatchEvent(new Event('input', { bubbles: true })); };
     $('chk').oninput = function (e) {
-      var f = e.target.dataset.f; if (!f) return; v[f] = +e.target.value; $('o_' + f).textContent = v[f];
+      var f = e.target.dataset.f; if (!f) return; v[f] = +e.target.value; e.target.classList.remove('un'); $('o_' + f).textContent = v[f];
       try { localStorage.setItem(key, JSON.stringify(v)); } catch (x) {}
     };
   }
@@ -81,8 +82,8 @@
 
   V.whenReady(function () {
     paintCheck();
-    V.whoopDays(12).then(function (days) {
-      if (!days || !days.length) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">Conecta WHOOP abajo para ver tus datos.</div>'; $('spark').innerHTML = ''; return; }
+    V.swr('rec-whoop', function () { return V.whoopDays(12); }, function (days) {
+      if (!days || !days.length) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">No pude leer WHOOP. Conéctalo abajo para ver tus datos.</div>'; $('spark').innerHTML = '<div class="v-empty">Faltan datos.</div>'; return; }
       var rows = days.slice(0, 10), t = rows.filter(function (r) { return r.rec != null; })[0];
       if (t) { var z = V.zone(t.rec); $('now').innerHTML = '<div class="v-ringrow">' + V.ring(t.rec, 170, z.c) + '<div class="v-hoyr"><b style="font:700 24px Inter">' + z.t + '</b>' + stats(t) + '</div></div>'; }
       $('tbl').innerHTML = '<table class="v-t"><thead><tr><th>Día</th><th>Sueño</th><th>Calidad</th><th>Recuperación</th><th>HRV</th><th>FC reposo</th></tr></thead><tbody>' + rows.map(function (r) {

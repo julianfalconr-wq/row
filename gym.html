@@ -1769,6 +1769,10 @@ img, video, canvas, svg { max-width: 100%; }
 @media (min-width: 1024px) {
   .wide-grid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
 }
+
+/* La IA de Row está apagada: sin contenido, estas tarjetas no se muestran. */
+#tpWeeklyCard:has(#tpWeeklyEmpty:not([style*="none"])){display:none}
+#ttText:empty,#ttCard:has(#ttText:empty):has(#ttFueling:empty){display:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
@@ -1911,7 +1915,7 @@ img, video, canvas, svg { max-width: 100%; }
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15A9 9 0 1 1 5.64 5.64L23 10"/></svg>
       </button>
     </div>
-    <div class="tp-today-text" id="ttText">Tap refresh for today's pick.</div>
+    <div class="tp-today-text" id="ttText"></div>
     <div class="tp-today-sub" id="ttSub"></div>
     <div class="tp-capacity-trim-note" id="ttOutdated" style="display:none">Outdated — tap refresh to update.</div>
     <div id="ttFueling"></div>
@@ -2960,7 +2964,7 @@ img, video, canvas, svg { max-width: 100%; }
   function isRestName(name) { return /^rest\b/i.test(name || ''); }
   function splitLabel(name) {
     if (!name) return '—';
-    return (isRestName(name) ? 'REST DAY' : (name + ' DAY')).toUpperCase();
+    return (isRestName(name) ? 'NO STRENGTH TODAY' : (name + ' DAY')).toUpperCase();
   }
   function renderDayPill() {
     const split = todaySplit();
@@ -10242,7 +10246,7 @@ img, video, canvas, svg { max-width: 100%; }
         const currentSig = computeTodayCardSignature(stored);
         $$('ttOutdated').style.display = (cached.signature && cached.signature !== currentSig) ? 'block' : 'none';
       } else {
-        $$('ttText').textContent = 'Tap refresh for today\'s pick.';
+        $$('ttText').textContent = '';
         $$('ttSub').textContent = '';
         $$('ttOutdated').style.display = 'none';
       }

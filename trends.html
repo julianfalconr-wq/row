@@ -121,6 +121,10 @@ body {
 .trend-card-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text-primary); }
 .trend-card-sub { font-size: 11.5px; color: var(--text-tertiary); font-family: var(--font-mono); }
 .trend-chart-wrap { position: relative; height: 220px; }
+.trend-chart-wrap.is-none { height: auto !important; }
+.trend-none { display: flex; align-items: baseline; gap: 12px; padding: 4px 0 2px; font-size: 14px; color: var(--text-tertiary); }
+.trend-none[hidden] { display: none; }
+.trend-none b { font-size: 28px; font-weight: 800; color: #F2C94C; letter-spacing: -.02em; }
 @media (max-width: 480px) {
   .trend-chart-wrap { height: 190px; }
   .trend-card { padding: 16px; }
@@ -540,7 +544,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (typeof window.CronoLib === 'undefined' || !window.CronoLib.getSecret()) {
       renderChart('nutritionTrendChart', dates.map(shortLabel), [
         { label: 'Protein %', data: dates.map(() => null) },
-        { label: 'Calories %', data: dates.map(() => null), color: '#FFC93C' },
+        { label: 'Calories %', data: dates.map(() => null), color: '#5BC8F5' },
       ]);
       $('nutritionTrendSub').textContent = 'Cronometer not connected';
       return { dates, proteinData: dates.map(() => null), caloriesData: dates.map(() => null) };
@@ -562,7 +566,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     renderChart('nutritionTrendChart', dates.map(shortLabel), [
       { label: 'Protein %', data: proteinData },
-      { label: 'Calories %', data: caloriesData, color: '#FFC93C' },
+      { label: 'Calories %', data: caloriesData, color: '#5BC8F5' },
     ]);
     const loggedCount = dates.filter((dk) => availableDates.indexOf(dk) !== -1).length;
     $('nutritionTrendSub').textContent = loggedCount
@@ -632,13 +636,34 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     return records;
   }
+  async function fetchServerWhoop(fromKey, toKey) {
+    const secret = getSecret(); if (!secret) return null;
+    const jobs = [];
+    for (let a = fromKey; a <= toKey;) {
+      let b = addDaysKey(a, 7); if (b > toKey) b = toKey; // 25 registros por página de WHOOP
+      jobs.push(fetch('/api/sync-state?resource=whoop-days&from=' + a + '&to=' + b, { headers: { 'x-dashboard-secret': secret } }).then((r) => r.ok ? r.json() : null).then((j) => (j && j.days) || null).catch(() => null));
+      a = addDaysKey(b, 1);
+    }
+    const parts = (await Promise.all(jobs)).filter(Boolean);
+    return parts.length ? Object.assign({}, ...parts) : null;
+  }
   async function loadWhoopTrend(dates, fromKey, toKey) {
     let tokens = null;
     try { tokens = JSON.parse(localStorage.getItem(WHOOP_KEY)); } catch (e) {}
     if (!tokens || !tokens.access) {
+      // sin WHOOP en este navegador: usa la conexión del servidor (31 días por llamada)
+      const srv = await fetchServerWhoop(fromKey, toKey);
+      if (srv) {
+        const recoveryData = dates.map((dk) => (srv[dk] && srv[dk].recoveryPct != null ? srv[dk].recoveryPct : null));
+        const sleepData = dates.map((dk) => (srv[dk] && srv[dk].sleepPerformancePct != null ? srv[dk].sleepPerformancePct : null));
+        renderChart('whoopTrendChart', dates.map(shortLabel), [{ label: 'Recovery %', data: recoveryData }, { label: 'Sleep %', data: sleepData, color: '#5BC8F5' }]);
+        const n = recoveryData.filter((v) => v != null).length;
+        $('whoopTrendSub').textContent = n ? (n + ' of ' + dates.length + ' days with recovery data') : 'No WHOOP data synced in this range';
+        return { dates, recoveryData, sleepData };
+      }
       renderChart('whoopTrendChart', dates.map(shortLabel), [
         { label: 'Recovery %', data: dates.map(() => null) },
-        { label: 'Sleep %', data: dates.map(() => null), color: '#FFC93C' },
+        { label: 'Sleep %', data: dates.map(() => null), color: '#5BC8F5' },
       ]);
       $('whoopTrendSub').textContent = 'WHOOP not connected';
       return { dates, recoveryData: dates.map(() => null), sleepData: dates.map(() => null) };
@@ -668,7 +693,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const sleepData = dates.map((dk) => (dk in sleepByDate ? sleepByDate[dk] : null));
       renderChart('whoopTrendChart', dates.map(shortLabel), [
         { label: 'Recovery %', data: recoveryData },
-        { label: 'Sleep %', data: sleepData, color: '#FFC93C' },
+        { label: 'Sleep %', data: sleepData, color: '#5BC8F5' },
       ]);
       const loggedCount = recoveryData.filter((v) => v != null).length;
       $('whoopTrendSub').textContent = loggedCount ? (loggedCount + ' of ' + dates.length + ' days with recovery data') : 'No WHOOP data synced in this range';
@@ -677,7 +702,7 @@ document.addEventListener('DOMContentLoaded', function () {
     } catch (e) {
       renderChart('whoopTrendChart', dates.map(shortLabel), [
         { label: 'Recovery %', data: dates.map(() => null) },
-        { label: 'Sleep %', data: dates.map(() => null), color: '#FFC93C' },
+        { label: 'Sleep %', data: dates.map(() => null), color: '#5BC8F5' },
       ]);
       $('whoopTrendSub').textContent = 'Could not load WHOOP data';
       return { dates, recoveryData: dates.map(() => null), sleepData: dates.map(() => null) };
@@ -866,7 +891,7 @@ document.addEventListener('DOMContentLoaded', function () {
       newCardIds.push(emptyCardId);
       const card = ensureActivityCard(emptyCardId, 'Activities — Distance & Pace per Session');
       const wrap = card.querySelector('.trend-chart-wrap');
-      if (wrap) wrap.innerHTML = '';
+      if (wrap) { wrap.innerHTML = '<div class="trend-none"><span>Sin datos en este rango.</span></div>'; wrap.classList.add('is-none'); }
       $(emptyCardId + 'Sub').textContent = 'No distance-based activities logged in this range';
     }
     Object.keys(byType)
@@ -892,7 +917,7 @@ document.addEventListener('DOMContentLoaded', function () {
           : Math.round((a.durationMin / a.distanceKm) * 100) / 100); // minutes per km
         renderChart(
           paceCardId + 'Chart', paceLabels,
-          [{ label: 'Pace (' + (group.isMeters ? 'min/100m' : 'min/km') + ')', data: typePaceData, color: group.isMeters ? '#7DD3FC' : '#FFC93C' }],
+          [{ label: 'Pace (' + (group.isMeters ? 'min/100m' : 'min/km') + ')', data: typePaceData, color: group.isMeters ? '#5BC8F5' : '#F2C94C' }],
           null, group.isMeters ? formatPaceClock : null
         );
         $(paceCardId + 'Sub').textContent = typePaceEntries.length
@@ -968,11 +993,25 @@ document.addEventListener('DOMContentLoaded', function () {
   function renderChart(canvasId, labels, datasetsSpec, chartType, valueFormat) {
     const canvas = $(canvasId);
     if (!canvas) return;
-    if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+    if (chartInstances[canvasId]) { chartInstances[canvasId].destroy(); delete chartInstances[canvasId]; }
+    // Con menos de 2 puntos no hay tendencia: un mensaje en vez de ejes inventados.
+    const wrap = canvas.parentNode, bar = chartType === 'bar';
+    const n = Math.max(0, ...datasetsSpec.map((ds) => ds.data.filter((v) => v != null && (!bar || v > 0)).length));
+    let note = wrap.querySelector('.trend-none');
+    const few = n < (bar ? 1 : 2);
+    if (few && !note) { note = document.createElement('div'); note.className = 'trend-none'; wrap.appendChild(note); }
+    if (note) note.hidden = !few;
+    if (few) {
+      const last = datasetsSpec.map((ds) => { const v = ds.data.filter((x) => x != null && (!bar || x > 0)); return v.length ? v[v.length - 1] : null; }).filter((v) => v != null);
+      note.innerHTML = last.length ? '<b>' + escapeHtml(valueFormat ? valueFormat(last[0]) : last[0]) + '</b><span>Un solo dato. La gráfica sale a partir del segundo.</span>' : '<span>Sin datos en este rango.</span>';
+    }
+    canvas.style.display = few ? 'none' : '';
+    wrap.classList.toggle('is-none', few);
+    if (few) return;
     const inst = window.RowCharts && window.RowCharts.render(canvas, {
       type: chartType === 'bar' ? 'bar' : 'line',
       labels,
-      datasets: datasetsSpec.map((ds) => ({ label: ds.label, data: ds.data, color: ds.color })),
+      datasets: datasetsSpec.map((ds) => ({ label: ds.label, data: ds.data, color: ds.color || '#F2C94C' })),
       yTickFormat: valueFormat || undefined,
       tooltipValueFormat: valueFormat || undefined,
     });
