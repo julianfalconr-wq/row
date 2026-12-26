@@ -49,7 +49,7 @@ function buildHtml(pageFile, fakeBuildStampJs) {
     'var channel = { on: function(){ return channel; }, subscribe: function(){ return channel; } };' +
     'return { auth: {}, from: function(){ return chain; }, channel: function(){ return channel; } }; } };</script>'
   );
-  html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js[^"]*"><\/script>/, supabaseStub);
+  html = html.replace(/<script src="cloud\.js"><\/script>/, supabaseStub);
   // The build stamp itself — the one real local script THIS test
   // cares about — swapped between the real committed file and a fake
   // stand-in for what Vercel's build step would have written.

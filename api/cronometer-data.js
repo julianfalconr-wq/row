@@ -50,6 +50,7 @@
 //      or { ok: false, error: "..." } if nothing has been synced yet.
 // =============================================================
 
+import { readAppState, writeAppState } from '../lib/server-store.js';
 const LOGIN_PAGE_URL = 'https://cronometer.com/login/';
 const LOGIN_URL = 'https://cronometer.com/login';
 const GWT_URL = 'https://cronometer.com/cronometer/app';
@@ -151,24 +152,6 @@ function parseCsv(text) {
 function supabaseHeaders() {
   const key = process.env.SUPABASE_SERVICE_KEY;
   return { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
-}
-
-async function readAppState(key) {
-  const url = `${process.env.SUPABASE_URL}/rest/v1/app_state?key=eq.${encodeURIComponent(key)}&select=data,updated_at`;
-  const res = await fetch(url, { headers: supabaseHeaders() });
-  if (!res.ok) throw new Error('Supabase read failed: ' + (await res.text()).slice(0, 300));
-  const rows = await res.json();
-  return Array.isArray(rows) && rows[0] ? rows[0] : null;
-}
-
-async function writeAppState(key, data) {
-  const url = `${process.env.SUPABASE_URL}/rest/v1/app_state?on_conflict=key`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { ...supabaseHeaders(), Prefer: 'resolution=merge-duplicates' },
-    body: JSON.stringify([{ key, data, updated_at: new Date().toISOString() }]),
-  });
-  if (!res.ok) throw new Error('Supabase write failed: ' + (await res.text()).slice(0, 300));
 }
 
 export default async function handler(req, res) {

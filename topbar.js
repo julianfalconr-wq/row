@@ -31,8 +31,7 @@
   'use strict';
 
   // -------- Supabase config (replace with your own project URL + publishable key) --------
-  const TOPBAR_SUPABASE_URL = 'https://dfxjlneohhgfdussomou.supabase.co';
-  const TOPBAR_SUPABASE_KEY = 'sb_publishable_9a1GD4OaqszZSnXW80PFTA_JvHi533e';
+  const TOPBAR_SUPABASE_URL = 'row', TOPBAR_SUPABASE_KEY = 'row'; // la conexión vive en cloud.js
 
   // -------- CSS --------
   const css = `

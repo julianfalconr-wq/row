@@ -381,13 +381,13 @@
 // =============================================================
 
 import { fetchGarminActivities, GarminError } from '../lib/garmin.js';
-import { readAppState, writeAppState, openJSON, sealJSON, hasServerKey } from '../lib/server-store.js';
+import { readAppState, writeAppState, casAppState, deleteAppState, sealOpenRows, movePhotos, putPhoto, signPhotos, deletePhoto, openJSON, sealJSON, hasServerKey } from '../lib/server-store.js';
 import { whoopDays } from '../lib/whoop-server.js';
 import { addDays, mondayOf, buildStorage, loadBrowserLibs, todayKeyFor, DEFAULT_TZ } from '../lib/day-brief.js';
 import { computeWeek } from '../lib/week-review.js';
 import { MONEY_KEY, applyMoney, viewMoney } from '../lib/money.js';
 
-const ALLOWED_KEYS = ['gym', 'finance', 'dailystack'];
+const ALLOWED_KEYS = ['gym', 'dailystack'];
 const MAX_BODY_CHARS = 20000; // generous ceiling for a "summary" — guards against accidental raw dumps
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WEEKDAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']; // same list main.html's GS_WEEKDAY_KEYS already uses
@@ -641,23 +641,10 @@ function sanitizeWeeklyRhythm(raw) {
 }
 
 async function readRow(key) {
-  const r = await fetch(supabaseUrl('app_state?key=eq.' + encodeURIComponent(key) + '&select=data'), {
-    headers: supabaseHeaders(),
-  });
-  if (!r.ok) throw new Error('Supabase read failed: ' + (await r.text()).slice(0, 300));
-  const rows = await r.json();
-  const existing = Array.isArray(rows) && rows[0] ? rows[0].data : null;
-  return (existing && typeof existing === 'object') ? existing : {};
+  const row = await readAppState(key);
+  return (row && row.data && typeof row.data === 'object') ? row.data : {};
 }
-
-async function writeRow(key, data) {
-  const r = await fetch(supabaseUrl('app_state?on_conflict=key'), {
-    method: 'POST',
-    headers: { ...supabaseHeaders(), Prefer: 'resolution=merge-duplicates' },
-    body: JSON.stringify([{ key, data, updated_at: new Date().toISOString() }]),
-  });
-  if (!r.ok) throw new Error('Supabase write failed: ' + (await r.text()).slice(0, 300));
-}
+const writeRow = (key, data) => writeAppState(key, data);
 
 // ---------- habit_config (a generic id/data row store — used for both
 // the habit list itself, id="config", and General Settings, id="general") ----------
@@ -920,6 +907,63 @@ export default async function handler(req, res) {
     } catch (e) {
       return res.status(500).json({ error: 'summary_unexpected' });
     }
+  }
+
+  // Lo que antes hacía el navegador directo contra Supabase con la llave
+  // pública (cloud.js): ahora pasa por aquí, con la clave de Row, y se guarda
+  // cifrado (lib/server-store.js).
+  //   GET  ?resource=state&key=K            -> { row: {data, updated_at} | null }
+  //   GET  ?resource=state&key=K&since=TS   -> { same: true } si no cambió
+  //   POST ?resource=state { key, data, updated_at, mode: upsert|insert|cas, expected }
+  if (resource === 'state') {
+    if (!checkAuth(req, res)) return;
+    res.setHeader('Cache-Control', 'no-store');
+    const RW = ['health', 'hoy', 'goals', 'po-coach', 'cronometer-local'];
+    try {
+      if (req.method === 'GET') {
+        const key = String(req.query.key || '');
+        if (RW.indexOf(key) === -1 && key !== 'coach_rec_v1') return res.status(400).json({ error: 'key' });
+        const row = await readAppState(key);
+        if (row && req.query.since && Date.parse(req.query.since) === Date.parse(row.updated_at)) return res.status(200).json({ ok: true, same: true });
+        return res.status(200).json({ ok: true, row: row || null });
+      }
+      if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
+      let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
+      if (!b || RW.indexOf(b.key) === -1 || !b.data || typeof b.data !== 'object' || Array.isArray(b.data)) return res.status(400).json({ error: 'bad state' });
+      if (JSON.stringify(b.data).length > 3000000) return res.status(413).json({ error: 'too big' });
+      const ts = Number.isFinite(Date.parse(b.updated_at)) ? new Date(b.updated_at).toISOString() : new Date().toISOString();
+      if (b.mode === 'cas') return res.status(200).json({ ok: true, written: Number.isFinite(Date.parse(b.expected)) && await casAppState(b.key, b.data, b.expected, ts) });
+      if (b.mode === 'insert' && await readAppState(b.key)) return res.status(409).json({ error: 'exists' });
+      await writeAppState(b.key, b.data, undefined, ts);
+      return res.status(200).json({ ok: true, written: true });
+    } catch (e) { return res.status(500).json({ error: 'state_unexpected' }); }
+  }
+  // Fotos de progreso en un bucket privado; se ven con enlaces que caducan en 1 h.
+  //   GET ?resource=photos&names=a.jpg,b.jpg -> { urls } · POST { name, b64 } · POST { remove: name }
+  if (resource === 'photos') {
+    if (!checkAuth(req, res)) return;
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      if (req.method === 'GET') return res.status(200).json({ ok: true, urls: await signPhotos(String(req.query.names || '').split(',')) });
+      if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
+      let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
+      if (b && b.remove) { await deletePhoto(String(b.remove)); return res.status(200).json({ ok: true }); }
+      const buf = b && typeof b.b64 === 'string' ? Buffer.from(b.b64, 'base64') : null;
+      if (!buf || buf.length < 100 || buf.length > 3000000 || !(buf[0] === 0xff && buf[1] === 0xd8)) return res.status(400).json({ error: 'bad photo' });
+      await putPhoto(String(b.name || ''), buf, 'image/jpeg');
+      return res.status(200).json({ ok: true });
+    } catch (e) { return res.status(500).json({ error: 'photos_unexpected' }); }
+  }
+  // Una sola vez (se puede repetir sin daño): cifra lo abierto, guarda las
+  // fotos en privado y borra las copias viejas de finanzas y de WHOOP.
+  if (resource === 'secure') {
+    if (!checkAuth(req, res)) return;
+    if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
+    try {
+      const rows = await sealOpenRows(), photos = await movePhotos();
+      for (const k of ['finance', 'whoop_tokens']) { await deleteAppState(k); rows[k] = 'borrado'; }
+      return res.status(200).json({ ok: true, rows, photos });
+    } catch (e) { return res.status(500).json({ error: String(e.message || e).slice(0, 200) }); }
   }
 
   // Finanzas (auth: header x-dashboard-secret). Se guarda CIFRADO.
