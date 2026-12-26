@@ -5,8 +5,8 @@
 // =============================================================
 (function () {
   'use strict';
-  const SUPABASE_URL = 'https://dfxjlneohhgfdussomou.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_9a1GD4OaqszZSnXW80PFTA_JvHi533e';
+  // La conexión vive en cloud.js (window.supabase). Aquí no hay llaves.
+  const SUPABASE_URL = 'row', SUPABASE_KEY = 'row';
 
   window.initCloudSync = function (config) {
     const appKey = config && config.appKey;
@@ -409,37 +409,13 @@
       const json = JSON.stringify(mergedFull);
       if (json === lastSyncedJson) return;
       if (isSuspiciousEmptyPush(mergedFull)) return;
-      const body = JSON.stringify({ key: appKey, data: mergedFull, updated_at: new Date().toISOString() });
       try {
-        if (lastPulledUpdatedAt) {
-          fetch(SUPABASE_URL + '/rest/v1/app_state?key=eq.' + encodeURIComponent(appKey) + '&updated_at=eq.' + encodeURIComponent(lastPulledUpdatedAt), {
-            method: 'PATCH',
-            headers: {
-              'apikey': SUPABASE_KEY,
-              'Authorization': 'Bearer ' + SUPABASE_KEY,
-              'Content-Type': 'application/json',
-              'Prefer': 'return=minimal',
-            },
-            body,
-            keepalive: true,
-          }).catch(() => {});
-        } else {
-          // This page has never successfully seen a server row at all
-          // this session (would require unloading before init()'s own
-          // first select ever resolves) -- best effort only, same as
-          // before this fix; there is nothing to CAS against.
-          fetch(SUPABASE_URL + '/rest/v1/app_state?on_conflict=key', {
-            method: 'POST',
-            headers: {
-              'apikey': SUPABASE_KEY,
-              'Authorization': 'Bearer ' + SUPABASE_KEY,
-              'Content-Type': 'application/json',
-              'Prefer': 'resolution=merge-duplicates',
-            },
-            body,
-            keepalive: true,
-          }).catch(() => {});
-        }
+        // Igual que antes: con versión conocida solo escribe si nadie escribió
+        // después (cas); si no, no pisa nada (insert).
+        const ts = new Date().toISOString();
+        window.RowCloud.flush(lastPulledUpdatedAt
+          ? { key: appKey, data: mergedFull, updated_at: ts, mode: 'cas', expected: lastPulledUpdatedAt }
+          : { key: appKey, data: mergedFull, updated_at: ts, mode: 'insert' });
         lastSyncedJson = json;
         lastSyncedRealKeyCount = realKeyCount(mergedFull);
       } catch (e) {}

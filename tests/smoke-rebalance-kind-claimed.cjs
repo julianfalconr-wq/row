@@ -213,7 +213,7 @@ function buildHtml() {
     'var channel = { on: function(){ return channel; }, subscribe: function(){ return channel; } };' +
     'return { auth: {}, from: function(){ return chain; }, channel: function(){ return channel; } }; } };</script>'
   );
-  html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js[^"]*"><\/script>/, supabaseStub);
+  html = html.replace(/<script src="cloud\.js"><\/script>/, supabaseStub);
   return html;
 }
 function wait(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }

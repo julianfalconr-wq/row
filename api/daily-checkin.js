@@ -42,6 +42,8 @@
 
 const SEND_NOTIFICATION_URL = 'https://row-phi-six.vercel.app/api/push?action=send';
 
+import { readAppState } from '../lib/server-store.js';
+
 function supabaseHeaders() {
   const key = process.env.SUPABASE_SERVICE_KEY;
   return { apikey: key, Authorization: `Bearer ${key}` };
@@ -65,19 +67,13 @@ function checkAuth(req, res) {
 
 async function loadCronometerCache() {
   try {
-    const r = await fetch(supabaseUrl('app_state?key=eq.cronometer&select=data,updated_at'), { headers: supabaseHeaders() });
-    if (!r.ok) return null;
-    const rows = await r.json();
-    return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    return await readAppState('cronometer');
   } catch (e) { return null; }
 }
 
 async function loadDailyCheckinSummary(key) {
   try {
-    const r = await fetch(supabaseUrl('app_state?key=eq.' + key + '&select=data,updated_at'), { headers: supabaseHeaders() });
-    if (!r.ok) return null;
-    const rows = await r.json();
-    const row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+    const row = await readAppState(key);
     if (!row || !row.data || !row.data.dailyCheckinSummary) return null;
     return { summary: row.data.dailyCheckinSummary, updatedAt: row.data.dailyCheckinSummaryUpdatedAt || row.updated_at };
   } catch (e) { return null; }
@@ -144,7 +140,7 @@ export default async function handler(req, res) {
       loadCronometerCache(),
       loadRecentChatDay(),
       loadDailyCheckinSummary('gym'),
-      loadDailyCheckinSummary('finance'),
+      null,
       loadDailyCheckinSummary('dailystack'),
     ]);
 
