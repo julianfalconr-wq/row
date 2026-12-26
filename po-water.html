@@ -21,6 +21,7 @@ Contact: rowan.wisere@gmail.com
      own header comment for the full reasoning (same load-order
      lesson as daylib.js/RowIcons, applied to something that actually
      needs to block, not just be ready in time). -->
+<script src="guard.js"></script>
 <script src="lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0b">
@@ -648,12 +649,12 @@ html, body { background: transparent !important; }
       </div>
     </div>
 
-    <div class="set-section">
+    <div class="set-section" id="subsSection">
       <h4>Stimulants & meds</h4>
       <div class="field">
         <label>Search to add</label>
         <div class="search-wrap">
-          <input type="text" class="search-input" id="subSearch" placeholder="Type a name (Adderall, Concerta, Lithium…)" autocomplete="off">
+          <input type="text" class="search-input" id="subSearch" placeholder="Escribe un nombre" autocomplete="off">
           <div class="search-results" id="subResults"></div>
         </div>
         <div style="font-size:11px;color:var(--text-3);margin-top:4px;line-height:1.4">
@@ -1079,6 +1080,8 @@ html, body { background: transparent !important; }
 
   function renderSubsList() {
     const list = $('subsList');
+    // Sin nada agregado no hace falta esta sección.
+    $('subsSection').style.display = (state.substances && state.substances.length) ? '' : 'none';
     if (!state.substances || !state.substances.length) {
       list.innerHTML = '<div style="font-size:12px;color:var(--text-3);text-align:center;padding:14px 0;font-style:italic;">No substances added.</div>';
       return;

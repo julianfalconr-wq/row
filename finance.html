@@ -8,6 +8,7 @@
      own header comment for the full reasoning (same load-order
      lesson as daylib.js/RowIcons, applied to something that actually
      needs to block, not just be ready in time). -->
+<script src="guard.js"></script>
 <script src="lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0b">
@@ -1576,6 +1577,11 @@ html, body { min-height: 100vh; }
 </style>
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
 <link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
+<style>
+/* los tres botones de agregar, con el mismo dorado del resto de Row */
+#subAddBtn,.ord-add-btn,.wish-add-btn{ background:linear-gradient(180deg,#FFE9A6,#F2C94C 60%,#D9A92E) !important; color:#14110a !important; border:0 !important; box-shadow:none !important; }
+.sub-row-toggle{ white-space:nowrap; }
+</style>
 </head>
 <body>
 <div class="shell">
@@ -1890,19 +1896,19 @@ html, body { min-height: 100vh; }
 <nav class="bottom-tabs" id="bottomTabs" aria-label="Sections">
   <button class="bot-tab active" data-tab="net">
     <i data-lucide="wallet" class="bot-tab-icon"></i>
-    <span class="bot-tab-label">Net Worth</span>
+    <span class="bot-tab-label">Patrimonio</span>
   </button>
   <button class="bot-tab" data-tab="subs">
     <i data-lucide="refresh-cw" class="bot-tab-icon"></i>
-    <span class="bot-tab-label">Subs</span>
+    <span class="bot-tab-label">Pagos</span>
   </button>
   <button class="bot-tab" data-tab="incoming">
     <i data-lucide="package" class="bot-tab-icon"></i>
-    <span class="bot-tab-label">Orders</span>
+    <span class="bot-tab-label">Pedidos</span>
   </button>
   <button class="bot-tab" data-tab="wish">
     <i data-lucide="target" class="bot-tab-icon"></i>
-    <span class="bot-tab-label">Wishlist</span>
+    <span class="bot-tab-label">Deseos</span>
   </button>
 </nav>
 
@@ -1980,10 +1986,10 @@ html, body { min-height: 100vh; }
   // and ORD_FROM_META hasn't been initialized yet.
   // ============================================================
   const ORD_FROM_META = {
-    bank:   { name: 'Bank',   color: '#7DD3FC' },
-    stocks: { name: 'Stocks', color: '#6EE7B7' },
-    crypto: { name: 'Crypto', color: '#FBBF24' },
-    other:  { name: 'Other',  color: '#B794F4' }
+    bank:   { name: 'Banco',   color: '#7DD3FC' },
+    stocks: { name: 'Inversiones', color: '#6EE7B7' },
+    crypto: { name: 'Cripto', color: '#FBBF24' },
+    other:  { name: 'Otros',  color: '#B794F4' }
   };
 
   // ============================================================
@@ -2251,11 +2257,11 @@ html, body { min-height: 100vh; }
     const yesterday = today - 86400000;
     const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     if (dayStart === today) {
-      return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      return d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
     }
-    if (dayStart === yesterday) return 'yest';
-    const mons = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return mons[d.getMonth()] + ' ' + d.getDate();
+    if (dayStart === yesterday) return 'ayer';
+    const mons = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+    return d.getDate() + ' ' + mons[d.getMonth()];
   }
   function renderActivity() {
     const list = document.getElementById('nwActivityList');
@@ -2274,7 +2280,7 @@ html, body { min-height: 100vh; }
     count.textContent = arr.length + ' event' + (arr.length === 1 ? '' : 's');
     list.innerHTML = arr.slice(0, 30).map(e => {
       const meta = NW_SLICE_META[e.cat] || { name: e.cat, color: '#FFFFFF' };
-      const sign = e.delta >= 0 ? '+' : '—';
+      const sign = e.delta >= 0 ? '+' : '−';
       const cls = e.delta >= 0 ? 'up' : 'down';
       const amt = fmtMoney(Math.abs(e.delta));
       const kind = e.kind === 'edit' ? 'EDIT' : (e.kind === 'delete' ? 'DELETE' : 'ADD');
@@ -2296,11 +2302,11 @@ html, body { min-height: 100vh; }
   // Each NW category gets a fixed color; subs get red because outflow.
   // ============================================================
   const NW_SLICE_META = {
-    bank:   { name: 'Bank',     color: '#7DD3FC' },
-    stocks: { name: 'Stocks',   color: '#6EE7B7' },
-    crypto: { name: 'Crypto',   color: '#FBBF24' },
-    other:  { name: 'Other',    color: '#B794F4' },
-    subs:   { name: 'Subs/yr',  color: 'var(--danger)' }
+    bank:   { name: 'Banco',     color: '#7DD3FC' },
+    stocks: { name: 'Inversiones',   color: '#6EE7B7' },
+    crypto: { name: 'Cripto',   color: '#FBBF24' },
+    other:  { name: 'Otros',    color: '#B794F4' },
+    subs:   { name: 'Suscripciones/año',  color: 'var(--danger)' }
   };
   function donutArcPath(cx, cy, rOuter, rInner, startAngle, endAngle) {
     const x1o = cx + rOuter * Math.cos(startAngle);
@@ -2431,7 +2437,7 @@ html, body { min-height: 100vh; }
     const areaPath = document.getElementById('nwChartArea');
     const deltaEl = document.getElementById('nwChartDelta');
     if (!wrap || !svg || !linePath || !areaPath) return;
-    const hist = storeGet(NW_HISTORY_KEY) || [];
+    const hist = (storeGet(NW_HISTORY_KEY) || []).filter(p => p && isFinite(p.v));
     if (hist.length < 1) {
       wrap.classList.remove('has-data');
       linePath.setAttribute('d', '');
@@ -2456,11 +2462,11 @@ html, body { min-height: 100vh; }
       } else if (Math.abs(first) < 0.5) {
         // Baseline was effectively zero — % would be infinite. Show the
         // absolute amount instead so "added 1,276" reads clearly.
-        const sign = change > 0 ? '+' : '—';
+        const sign = change > 0 ? '+' : '−';
         deltaEl.textContent = sign + fmtMoney(Math.abs(change));
       } else {
         const pct = (change / Math.abs(first)) * 100;
-        const sign = change > 0 ? '+' : '—';
+        const sign = change > 0 ? '+' : '−';
         const absPct = Math.abs(pct);
         const pctStr = absPct >= 100 ? absPct.toFixed(0) : absPct >= 10 ? absPct.toFixed(1) : absPct.toFixed(2);
         deltaEl.textContent = sign + pctStr + '%';
@@ -2584,12 +2590,12 @@ html, body { min-height: 100vh; }
     const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const diffDays = Math.round((dayStart - todayStart) / (1000 * 60 * 60 * 24));
-    const dateLabel = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    const dateLabel = d.toLocaleDateString('es-MX', { weekday: 'short', month: 'short', day: 'numeric' });
     let prefix = '';
-    if (diffDays < 0) prefix = 'past · ';
-    else if (diffDays === 0) prefix = 'today · ';
-    else if (diffDays === 1) prefix = 'tomorrow · ';
-    else if (diffDays <= 7) prefix = 'in ' + diffDays + 'd · ';
+    if (diffDays < 0) prefix = 'pasó · ';
+    else if (diffDays === 0) prefix = 'hoy · ';
+    else if (diffDays === 1) prefix = 'mañana · ';
+    else if (diffDays <= 7) prefix = 'en ' + diffDays + ' d · ';
     return prefix + dateLabel;
   }
 
@@ -2629,7 +2635,7 @@ html, body { min-height: 100vh; }
       row.className = 'sub-row' + (isUrgent ? ' is-urgent' : '');
       row.style.cssText = 'display:grid;grid-template-columns:1fr auto auto;align-items:center;padding:12px 14px;background:rgba(255,255,255,0.025);border-radius:var(--radius-md);margin-bottom:8px;gap:12px;';
       const renewLine = it.renewal
-        ? '<div class="sub-renew-line" style="font-size:10px;color:var(--warning);margin-top:3px">↻ Renews ' + formatRenewal(it.renewal) + '</div>'
+        ? '<div class="sub-renew-line" style="font-size:10px;color:var(--warning);margin-top:3px">↻ Se renueva ' + formatRenewal(it.renewal) + '</div>'
         : '';
       // Linked NW account + auto-deduct toggle pills
       let metaLine = '';
@@ -2640,7 +2646,7 @@ html, body { min-height: 100vh; }
       pills.push(
         '<button class="sub-row-toggle' + (it.autoDeduct ? ' is-on' : '') + '" data-sub-toggle="' + idx + '" type="button" title="Auto-deduct from the linked account on each renewal">'
         + '<span class="sub-row-toggle-dot"></span>'
-        + (it.autoDeduct ? 'Auto-deduct ON' : 'Auto-deduct off')
+        + (it.autoDeduct ? 'Auto · sí' : 'Auto · no')
         + '</button>'
       );
       metaLine = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + pills.join('') + '</div>';
@@ -2648,7 +2654,7 @@ html, body { min-height: 100vh; }
       const left = document.createElement('div');
       left.style.cssText = 'min-width:0';
       left.innerHTML = '<div style="font-weight:600;color:var(--text-primary);font-size:14px">' + escapeHtml(it.name) + '</div>' +
-        '<div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;text-transform:capitalize">' + it.period + '</div>' +
+        '<div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;text-transform:capitalize">' + ({ monthly: 'mensual', yearly: 'anual', weekly: 'semanal' }[it.period] || escapeHtml(it.period)) + '</div>' +
         renewLine +
         metaLine;
       const cost = document.createElement('div');
@@ -2700,7 +2706,7 @@ html, body { min-height: 100vh; }
     });
     subsTotal.innerHTML = fmtMoney(monthly) + ' <span style="font-size:13px;color:var(--text-tertiary);font-weight:500">/ mes</span>';
     subsYearly.textContent = '~' + fmtMoney(monthly * 12) + ' per year';
-    subsCount.textContent = items.length + (items.length === 1 ? ' subscription' : ' subscriptions');
+    subsCount.textContent = items.length + (items.length === 1 ? ' suscripción' : ' suscripciones');
     // Re-render the donut so the subs slice updates with the latest annualized total
     if (typeof renderAllNetWorth === 'function') renderAllNetWorth();
   }
@@ -3065,12 +3071,12 @@ html, body { min-height: 100vh; }
     const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const diffDays = Math.round((dayStart - todayStart) / 86400000);
-    const dateLabel = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    const dateLabel = d.toLocaleDateString('es-MX', { weekday: 'short', month: 'short', day: 'numeric' });
     let cls = '', prefix = '';
-    if (diffDays < 0)        { cls = 'past';  prefix = 'late · '; }
-    else if (diffDays === 0) { cls = 'today'; prefix = 'today · '; }
-    else if (diffDays === 1) { cls = 'soon';  prefix = 'tomorrow · '; }
-    else if (diffDays <= 7)  { cls = 'soon';  prefix = 'in ' + diffDays + 'd · '; }
+    if (diffDays < 0)        { cls = 'past';  prefix = 'tarde · '; }
+    else if (diffDays === 0) { cls = 'today'; prefix = 'hoy · '; }
+    else if (diffDays === 1) { cls = 'soon';  prefix = 'mañana · '; }
+    else if (diffDays <= 7)  { cls = 'soon';  prefix = 'en ' + diffDays + ' d · '; }
     return { cls, label: prefix + dateLabel };
   }
   // Build the flat list of every NW account (across all 4 categories) so
@@ -3473,9 +3479,9 @@ html, body { min-height: 100vh; }
       const daysLabel = e.days < 0
         ? Math.abs(e.days) + 'd late'
         : e.days === 0
-          ? 'TODAY'
+          ? 'HOY'
           : e.days === 1
-            ? 'TOMORROW'
+            ? 'MAÑANA'
             : 'in ' + e.days + 'd';
       return '<div class="ticker-item' + (i === tickerIdx ? ' active' : '') + '" data-i="' + i + '">'
         +   '<span class="ticker-item-name">' + escapeHtml(e.name) + '</span>'

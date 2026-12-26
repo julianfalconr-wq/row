@@ -240,3 +240,18 @@ table.v-t tr:hover td{ background:rgba(255,255,255,.035); }
 .crono-card,.stack-card,.fs-card{ background:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.04)) !important; border:1px solid rgba(255,255,255,.12) !important; border-radius:24px !important; }
 .crono-empty-link{ background:linear-gradient(180deg,#FFE9A6,#F2C94C 60%,#D9A92E) !important; color:#14110a !important; border-radius:999px !important; }
 .water-plus-btn{ background:linear-gradient(180deg,#FFE9A6,#F2C94C 60%,#D9A92E) !important; color:#14110a !important; }
+
+/* ---- pasada 3: iPhone chico y botones fáciles de tocar ---- */
+#sum > .v-empty{ grid-column:1/-1; }
+canvas{ max-width:100%; }
+input[type="file"]{ max-width:100%; min-width:0; box-sizing:border-box; }
+@media (max-width:760px){
+  .bot-tab{ padding:9px 4px 8px !important; min-width:0; }
+  .bot-tab-label{ letter-spacing:.02em !important; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+  .cal-tab{ min-height:36px; min-width:44px; }
+  .split-chip,.po-split-btn{ min-height:36px; }
+  .v-slider input[type="range"]{ height:32px; }
+  .wish-row-x,.ord-card-x{ position:relative; }
+  .wish-row-x::after,.ord-card-x::after{ content:""; position:absolute; inset:-14px; }
+}
+form.add input{ min-width:0; }

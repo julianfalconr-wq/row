@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script src="guard.js"></script>
 <script src="lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080a">
@@ -83,7 +84,7 @@
   V.whenReady(function () {
     paintCheck();
     V.swr('rec-whoop', function () { return V.whoopDays(12); }, function (days) {
-      if (!days || !days.length) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">No pude leer WHOOP. Conéctalo abajo para ver tus datos.</div>'; $('spark').innerHTML = '<div class="v-empty">Faltan datos.</div>'; return; }
+      if (!days || !days.length) { $('now').innerHTML = $('tbl').innerHTML = '<div class="v-empty">No pude leer WHOOP. Recarga; si sigue así, reconéctalo abajo.</div>'; $('spark').innerHTML = '<div class="v-empty">Faltan datos.</div>'; return; }
       var rows = days.slice(0, 10), t = rows.filter(function (r) { return r.rec != null; })[0];
       if (t) { var z = V.zone(t.rec); $('now').innerHTML = '<div class="v-ringrow">' + V.ring(t.rec, 170, z.c) + '<div class="v-hoyr"><b style="font:700 24px Inter">' + z.t + '</b>' + stats(t) + '</div></div>'; }
       $('tbl').innerHTML = '<table class="v-t"><thead><tr><th>Día</th><th>Sueño</th><th>Calidad</th><th>Recuperación</th><th>HRV</th><th>FC reposo</th></tr></thead><tbody>' + rows.map(function (r) {
