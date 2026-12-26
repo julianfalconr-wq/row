@@ -35,7 +35,7 @@
 
     if (garminOk && sick.length && due > t.sessions) facts.push('Se quedaron ' + pl(due - t.sessions, 'sesión', 'sesiones') + ' sin hacer. No las repongas: el cuerpo no guarda deudas.');
     else if (garminOk && due) facts.push(pl(t.sessions, 'sesión hecha', 'sesiones hechas') + ' de ' + due + ' que tocaban' + (w.partial ? ' hasta ayer' : '') + '.');
-    if (low && last && low !== last && last.recovery - low.recovery >= 25) facts.push('Tu recuperación bajó a ' + low.recovery + ' % el ' + name(low) + ' y ya va en ' + last.recovery + ' %.');
+    if (low && last && low !== last && last.recovery - low.recovery >= 25) facts.push('Tu recuperación bajó a ' + low.recovery + ' % el ' + name(low) + (w.partial ? ' y ya va en ' : ' y cerró en ') + last.recovery + ' %.');
     else if (low && last && low === last && recs.length > 1) facts.push('Tu recuperación más baja fue la última: ' + low.recovery + ' %.');
     var sl = past.filter(function (d) { return d.sleepH != null; }).sort(function (a, b) { return a.sleepH - b.sleepH; });
     if (sl.length && sl[0].sleepH < 6.5) facts.push('La noche más corta: ' + sl[0].sleepH + ' h, la del ' + name(sl[0]) + '.');
@@ -72,7 +72,7 @@
       stat('Sesiones', r.garminOk ? n(t.sessions) : null, 'de ' + r.all, r.garminOk ? 'planeadas en la semana' : 'Garmin no respondió') +
       stat('Recuperación', t.recovery == null ? null : n(t.recovery), '%', delta(t.recovery, p.recovery, ' pts')) +
       stat('Sueño', t.sleepH == null ? null : n(t.sleepH, 1), 'h', delta(t.sleepH, p.sleepH, ' h', 1)) +
-      stat('Hábitos', w.habits.pct == null ? null : n(w.habits.pct), '%', w.habits.pct == null ? '' : 'en ' + pl(w.habits.loggedDays, 'día marcado', 'días marcados')) + '</div>';
+      (w.habits.loggedDays < 3 ? stat('Hábitos', n(w.habits.loggedDays), 'de ' + past.length, 'días marcados') : stat('Hábitos', n(w.habits.pct), '%', 'en ' + w.habits.loggedDays + ' días marcados')) + '</div>';
 
     // día por día
     h += '<div class="rs-row"><div class="rs-sec"><div class="rs-bar"></div><div class="rs-card"><div class="rs-h">Día por día <span>recuperación y entreno</span></div><div class="wk-days" role="tablist">' + w.days.map(function (d, i) {
