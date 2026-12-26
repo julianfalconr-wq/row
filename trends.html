@@ -1011,7 +1011,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const inst = window.RowCharts && window.RowCharts.render(canvas, {
       type: chartType === 'bar' ? 'bar' : 'line',
       labels,
-      datasets: datasetsSpec.map((ds) => ({ label: ds.label, data: ds.data, color: ds.color || '#F2C94C' })),
+      datasets: datasetsSpec.map((ds) => ({ label: window.rowEs ? window.rowEs(ds.label) : ds.label, data: ds.data, color: ds.color || '#F2C94C' })),
       yTickFormat: valueFormat || undefined,
       tooltipValueFormat: valueFormat || undefined,
     });
