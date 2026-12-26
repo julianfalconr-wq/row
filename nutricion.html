@@ -963,16 +963,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const TEMPLATE_VERSION = 5;
 
-  const STACK_DEFAULTS = [
-    { id: 'm1', name: 'XXXXX - Supplement of choice', dose: '', window: 'morning', note: 'how much MG, meal times, any data below', tag: null,    ordered: true  },
-    { id: 'm2', name: 'XXXXX - Supplement of choice', dose: '', window: 'morning', note: 'how much MG, meal times, any data below', tag: 'stack', ordered: true  },
-    { id: 'm3', name: 'XXXXX - Supplement of choice', dose: '', window: 'morning', note: 'how much MG, meal times, any data below', tag: null,    ordered: true  },
-    { id: 'l1', name: 'XXXXX - Supplement of choice', dose: '', window: 'lunch',   note: 'how much MG, meal times, any data below', tag: null,    ordered: true  },
-    { id: 'l2', name: 'XXXXX - Supplement of choice', dose: '', window: 'lunch',   note: 'how much MG, meal times, any data below', tag: null,    ordered: true  },
-    { id: 'e1', name: 'XXXXX - Supplement of choice', dose: '', window: 'evening', note: 'how much MG, meal times, any data below', tag: null,    ordered: true  },
-    { id: 'e2', name: 'XXXXX - Supplement of choice', dose: '', window: 'evening', note: 'how much MG, meal times, any data below', tag: 'not-ordered', ordered: false },
-    { id: 'e3', name: 'XXXXX - Supplement of choice', dose: '', window: 'evening', note: 'how much MG, meal times, any data below', tag: null,    ordered: true  },
-  ];
+  const STACK_DEFAULTS = [];
+  // Filas de ejemplo que venían con la plantilla: nunca fueron suplementos suyos.
+  const isTemplateRow = (i) => /^X{3,}\s*-\s*Supplement of choice/i.test((i && i.name) || '');
 
   const STACK_WINDOWS = [
     { key: 'morning', icon: 'sunrise', title: 'Morning', time: '7–10 AM', cutoffHour: 10 },
@@ -1091,6 +1084,7 @@ document.addEventListener('DOMContentLoaded', function () {
       storeSet('stack:version', TEMPLATE_VERSION);
       return fresh;
     }
+    if (stored.some(isTemplateRow)) { const own = stored.filter((i) => !isTemplateRow(i)); storeSet('stack:items', own); return own; }
     return stored;
   }
   function setItems(items) { storeSet('stack:items', items); }
@@ -1214,7 +1208,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     if (groupsEl.children.length === 0) {
-      groupsEl.innerHTML = `<div class="stack-window-empty">No items yet — add one below to start your stack.</div>`;
+      groupsEl.innerHTML = `<div class="stack-window-empty">Aún no tienes suplementos. Agrega el primero abajo.</div>`;
     }
 
     // Each window group's header icon above is inserted via innerHTML,

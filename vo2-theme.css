@@ -117,3 +117,6 @@ body {
 /* tabs shown only on desktop sidebar */
 @media (max-width: 1023px) { .bottombar-tab.desk-only { display: none !important; } }
 @media (min-width: 1024px) { .bottombar-tab { padding-top: 10px; padding-bottom: 10px; } }
+
+/* Una sola tipografía en toda la app */
+:root{ --font-mono: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }

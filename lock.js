@@ -113,7 +113,7 @@
       #rowLockOverlay {
         position: fixed; inset: 0; z-index: 2147483647;
         visibility: visible;
-        background: #0a0a0b;
+        background: radial-gradient(60% 45% at 85% 0%, rgba(242,201,76,.16), transparent 70%), radial-gradient(50% 45% at 0% 40%, rgba(150,60,30,.18), transparent 70%), #08080a;
         display: flex; align-items: center; justify-content: center;
         font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
         padding: 20px;
@@ -123,7 +123,7 @@
         cursor: pointer; -webkit-tap-highlight-color: transparent;
       }
       #rowLockOverlay .row-lock-title {
-        color: #FAFAFA; font-size: 19px; font-weight: 800; margin-bottom: 8px;
+        color: #FAFAFA; font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 8px;
       }
       #rowLockOverlay .row-lock-sub {
         color: #A5A3A0; font-size: 13px; margin-bottom: 28px; line-height: 1.5;
@@ -133,10 +133,10 @@
       }
       #rowLockOverlay .row-lock-dot {
         width: 16px; height: 16px; border-radius: 50%;
-        border: 1.5px solid rgba(255,255,255,0.25);
-        background: transparent; transition: background 0.12s, border-color 0.12s;
+        border: 1.5px solid rgba(255,255,255,0.3);
+        background: transparent; transition: background 0.15s, border-color 0.15s, transform 0.4s cubic-bezier(.34,1.8,.5,1), box-shadow 0.3s;
       }
-      #rowLockOverlay .row-lock-dot.filled { background: #17E88F; border-color: #17E88F; }
+      #rowLockOverlay .row-lock-dot.filled { background: #F2C94C; border-color: #F2C94C; transform: scale(1.25); box-shadow: 0 0 14px rgba(242,201,76,.55); }
       #rowLockOverlay .row-lock-dots.error .row-lock-dot {
         border-color: #FF4D5E; background: #FF4D5E;
         animation: rowLockShake 0.4s ease;
@@ -162,33 +162,36 @@
       }
       #rowLockOverlay .row-lock-secret-submit {
         flex-shrink: 0; padding: 10px 16px; border: none; border-radius: 10px;
-        background: #17E88F; color: #08110D; font-family: inherit; font-size: 13px; font-weight: 700;
+        background: #F2C94C; color: #14110a; font-family: inherit; font-size: 13px; font-weight: 700;
         cursor: pointer;
       }
       #rowLockOverlay .row-lock-error-text {
         color: #FF4D5E; font-size: 12.5px; font-weight: 600; min-height: 16px; margin-bottom: 12px;
       }
       #rowLockOverlay .row-lock-link {
-        background: none; border: none; color: #6E6C68; font-size: 12.5px;
+        background: none; border: none; color: #A5A3A0; font-size: 14px;
         font-family: inherit; cursor: pointer; text-decoration: underline;
         padding: 6px; -webkit-tap-highlight-color: transparent;
       }
-      #rowLockOverlay .row-lock-link:hover { color: #A5A3A0; }
+      #rowLockOverlay .row-lock-link:hover { color: #FAFAFA; }
+      #rowLockOverlay .row-lock-logo { font-size: 17px; font-weight: 800; letter-spacing: .34em; padding-left: .34em; color: #F2C94C; margin-bottom: 34px; }
+      @media (prefers-reduced-motion: reduce) { #rowLockOverlay * { transition: none !important; animation: none !important; } }
     `;
     const wrap = document.createElement('div');
     wrap.id = 'rowLockOverlay';
     wrap.innerHTML = `
       <div class="row-lock-card">
-        <div class="row-lock-title" id="rowLockTitle">Enter PIN</div>
+        <div class="row-lock-logo">ROW</div>
+        <div class="row-lock-title" id="rowLockTitle">Escribe tu PIN</div>
         <div class="row-lock-sub" id="rowLockSub"></div>
         <div class="row-lock-dots" id="rowLockDots"></div>
         <div class="row-lock-secret-row" id="rowLockSecretRow" style="display:none">
-          <input class="row-lock-secret-input" id="rowLockSecretInput" type="password" autocomplete="off" placeholder="Dashboard secret">
-          <button type="button" class="row-lock-secret-submit" id="rowLockSecretSubmit">Reset</button>
+          <input class="row-lock-secret-input" id="rowLockSecretInput" type="password" autocomplete="off" placeholder="Clave del dashboard">
+          <button type="button" class="row-lock-secret-submit" id="rowLockSecretSubmit">Cambiar</button>
         </div>
         <div class="row-lock-error-text" id="rowLockErrorText"></div>
         <input class="row-lock-input" id="rowLockInput" type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
-        <button type="button" class="row-lock-link" id="rowLockForgotBtn">Forgot PIN?</button>
+        <button type="button" class="row-lock-link" id="rowLockForgotBtn">Olvidé mi PIN</button>
       </div>
     `;
     // documentElement is hidden, not <head>/<body> individually — by
@@ -280,7 +283,7 @@
     overlayEl.querySelector('#rowLockSecretRow').style.display = isForgot ? 'flex' : 'none';
     const forgotBtn = overlayEl.querySelector('#rowLockForgotBtn');
     forgotBtn.style.display = (newMode === 'unlock' || isForgot) ? 'inline-block' : 'none';
-    forgotBtn.textContent = isForgot ? 'Back' : 'Forgot PIN?';
+    forgotBtn.textContent = isForgot ? 'Regresar' : 'Olvidé mi PIN';
     if (isForgot) {
       const secretInput = overlayEl.querySelector('#rowLockSecretInput');
       secretInput.value = '';
@@ -301,10 +304,10 @@
     }
   }
 
-  function showUnlock() { setScreen('unlock', 'Enter PIN', ''); }
-  function showCreate() { pendingFirstPin = null; setScreen('create', 'Create a PIN', 'Choose a ' + PIN_LENGTH + '-digit PIN for this device.'); }
-  function showConfirm(first) { pendingFirstPin = first; setScreen('confirm', 'Confirm PIN', 'Enter it again to confirm.'); }
-  function showForgot() { setScreen('forgot', 'Reset PIN', 'Enter your dashboard secret to reset your PIN on this device.'); }
+  function showUnlock() { setScreen('unlock', 'Escribe tu PIN', ''); }
+  function showCreate() { pendingFirstPin = null; setScreen('create', 'Crea un PIN', 'Elige ' + PIN_LENGTH + ' números para este dispositivo.'); }
+  function showConfirm(first) { pendingFirstPin = first; setScreen('confirm', 'Confirma tu PIN', 'Escríbelo otra vez.'); }
+  function showForgot() { setScreen('forgot', 'Cambiar PIN', 'Escribe la clave del dashboard para cambiar el PIN de este dispositivo.'); }
 
   function handleForgotSubmit() {
     const entered = overlayEl.querySelector('#rowLockSecretInput').value;
@@ -312,7 +315,7 @@
     if (secret && entered === secret) {
       showCreate();
     } else {
-      overlayEl.querySelector('#rowLockErrorText').textContent = secret ? 'Incorrect secret' : 'No dashboard secret set on this device — recovery unavailable';
+      overlayEl.querySelector('#rowLockErrorText').textContent = secret ? 'Esa clave no es correcta' : 'Este dispositivo no tiene la clave guardada, así que no se puede cambiar desde aquí';
       overlayEl.querySelector('#rowLockSecretInput').value = '';
     }
   }
@@ -329,7 +332,7 @@
         markUnlocked();
         finish();
       } else {
-        showError('Incorrect PIN');
+        showError('PIN incorrecto');
         focusInput();
       }
       return;
@@ -345,7 +348,7 @@
         // immediately would reset the error text before the shake
         // animation (or the user) ever had a chance to render/read it,
         // since both DOM writes would land in the same paint-less tick.
-        showError("PINs didn't match — try again");
+        showError('No coinciden. Intenta otra vez.');
         setTimeout(showCreate, 700);
       }
       return;

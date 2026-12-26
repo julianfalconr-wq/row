@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="UTF-8">
 <!-- Not deferred, on purpose, and first — before even the theme
@@ -12,7 +12,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0b">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Finances</title>
+<title>Finanzas — Row</title>
 <!-- row-ui.css: the shared design system — see main.html's own <head>
      comment (same pattern). Dark theme only; the theme-init script and
      :root[data-theme="light"] block this replaced are both gone. -->
@@ -21,6 +21,8 @@
 <script src="sync.js" defer></script>
 <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.js" defer></script>
 <script src="topbar.js" defer></script>
+<script src="vo2-es.js" defer></script>
+<script src="vo2-motion.js" defer id="vo2-motion-script"></script>
 <style>
 /* Same alias approach as main.html's migration. --accent stays a page-
    local literal (this page's own coral-orange finance brand color —
@@ -179,7 +181,7 @@ html, body { scrollbar-width: none; -ms-overflow-style: none; }
 }
 .section-title-text { display: inline-flex; align-items: center; gap: 8px; }
 .section-title-text::before {
-  content: '⚡';
+  content: '';
   font-size: 14px;
   color: var(--text-tertiary);
   opacity: 0.5;
@@ -1570,6 +1572,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 @media (max-width: 600px) {
   .sub-auto-toggle { width: 100%; justify-content: space-between; padding: 12px 14px; }
 }
+html, body { min-height: 100vh; }
 </style>
 <link rel="stylesheet" href="vo2-theme.css" id="vo2-theme-link">
 <link rel="stylesheet" href="vo2-liquid.css" id="vo2-liquid-link">
@@ -1595,7 +1598,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   <div class="section-title">
     <span class="section-title-text">NET WORTH</span>
   </div>
-  <div class="card" style="background:transparent;border:none !important;box-shadow:none;padding:0;overflow:visible">
+  <div class="card" style="background:transparent;border:none !important;overflow:visible">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:14px">
       <div>
         <div style="font-size:11px;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.04em;font-weight:500">Total net worth</div>
@@ -1604,13 +1607,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
         <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:11px;color:var(--text-tertiary)">CHF</span>
+          <span style="font-size:13px;color:var(--text-secondary)">Moneda</span>
           <select id="netWorthCurrency" style="background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border);border-radius: var(--radius-xs);padding:4px 8px;font-size:12px;font-family:inherit;cursor:pointer">
             <option value="CHF">CHF</option>
             <option value="USD">USD</option>
             <option value="EUR">EUR</option>
             <option value="GBP">GBP</option>
-            <option value="MXN">MXN</option>
+            <option value="MXN" selected>MXN</option>
           </select>
         </div>
         <div id="mxnManualRateRow" style="display:none;align-items:center;gap:6px;font-size:10.5px;color:var(--text-tertiary)">
@@ -1751,7 +1754,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:12px">
       <div>
         <div style="font-size:11px;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.04em;font-weight:500">Monthly burn</div>
-        <div id="subsTotal" style="font-size:28px;font-weight:700;color:var(--text-primary);line-height:1.1;margin-top:2px">CHF 0 <span style="font-size:13px;color:var(--text-tertiary);font-weight:500">/ mo</span></div>
+        <div id="subsTotal" style="font-size:28px;font-weight:700;color:var(--text-primary);line-height:1.1;margin-top:2px">CHF 0 <span style="font-size:13px;color:var(--text-tertiary);font-weight:500">/ mes</span></div>
         <div id="subsYearly" style="font-size:11px;color:var(--text-tertiary);margin-top:2px"></div>
       </div>
       <div id="subsCount" style="font-size:11px;color:var(--text-tertiary)"></div>
@@ -1766,7 +1769,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         <option value="USD">USD</option>
         <option value="EUR">EUR</option>
         <option value="GBP">GBP</option>
-        <option value="MXN">MXN</option>
+        <option value="MXN" selected>MXN</option>
       </select>
       <select id="subPeriod" style="padding:6px 10px;border:0.5px solid var(--border);border-radius:var(--radius-md);font-size:12px;font-family:inherit;background:var(--bg-card);color:var(--text-primary);max-width:100px">
         <option value="monthly">Monthly</option>
@@ -1804,7 +1807,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         <option value="USD">USD</option>
         <option value="EUR">EUR</option>
         <option value="GBP">GBP</option>
-        <option value="MXN">MXN</option>
+        <option value="MXN" selected>MXN</option>
       </select>
       <select id="ordFromCat" class="ord-input ord-input-from" title="Which net worth account this comes out of">
         <option value="">No accounts yet</option>
@@ -1862,7 +1865,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         <option value="USD">USD</option>
         <option value="EUR">EUR</option>
         <option value="GBP">GBP</option>
-        <option value="MXN">MXN</option>
+        <option value="MXN" selected>MXN</option>
       </select>
       <button class="wish-add-btn" id="wishAddBtn" onclick="window.__addWish && window.__addWish()">+ Add</button>
     </div>
@@ -2600,7 +2603,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     subsList.innerHTML = '';
     if (!items.length) {
       subsEmpty.style.display = 'flex';
-      subsTotal.innerHTML = fmtMoney(0) + ' <span style="font-size:13px;color:var(--text-tertiary);font-weight:500">/ mo</span>';
+      subsTotal.innerHTML = fmtMoney(0) + ' <span style="font-size:13px;color:var(--text-tertiary);font-weight:500">/ mes</span>';
       subsYearly.textContent = '';
       subsCount.textContent = '';
       return;
@@ -2695,7 +2698,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         renderSubs();
       });
     });
-    subsTotal.innerHTML = fmtMoney(monthly) + ' <span style="font-size:13px;color:var(--text-tertiary);font-weight:500">/ mo</span>';
+    subsTotal.innerHTML = fmtMoney(monthly) + ' <span style="font-size:13px;color:var(--text-tertiary);font-weight:500">/ mes</span>';
     subsYearly.textContent = '~' + fmtMoney(monthly * 12) + ' per year';
     subsCount.textContent = items.length + (items.length === 1 ? ' subscription' : ' subscriptions');
     // Re-render the donut so the subs slice updates with the latest annualized total
