@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" href="/assets/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Row">
-<title>Plan · Dashboard</title>
+<title>Plan largo — Row</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -305,10 +305,10 @@ body {
 <div class="page">
   <div class="plan-head">
     <div class="plan-title">Plan</div>
-    <div class="plan-subtitle">A multi-week goal tracked against your real logged data — body weight, strength, or activity distance. Created and adjusted through the chat, never edited directly here.</div>
+    <div class="plan-subtitle">Tu meta de varias semanas, comparada con lo que registras.</div>
   </div>
 
-  <div id="planLoading" class="plan-loading">Loading…</div>
+  <div id="planLoading" class="plan-loading">Cargando…</div>
 
   <!-- Weekly review nudge — see renderWeeklyNudge()'s own comment.
        Purely a client-side prompt: never triggers any AI call or
@@ -318,7 +318,7 @@ body {
   <div id="planNudge" class="plan-nudge" style="display:none">
     <div class="plan-nudge-text" id="planNudgeText"></div>
     <div class="plan-nudge-actions">
-      <button type="button" class="plan-nudge-review-btn" id="planNudgeReviewBtn">Review with chat</button>
+      <button type="button" class="plan-nudge-review-btn" id="planNudgeReviewBtn">Revisar</button>
       <button type="button" class="plan-nudge-dismiss-btn" id="planNudgeDismissBtn" aria-label="Dismiss">×</button>
     </div>
   </div>
@@ -362,7 +362,7 @@ body {
          checkpoints (see saveRaceDate()'s own comment for why it's
          kept separate rather than reusing endDate). Purely optional. -->
     <div class="plan-race-row">
-      <span class="plan-race-label">Race date<span class="plan-race-sub" id="planRaceSub"></span></span>
+      <span class="plan-race-label">Día de la carrera<span class="plan-race-sub" id="planRaceSub"></span></span>
       <input type="date" id="planRaceDateInput" class="plan-race-input">
     </div>
 
@@ -376,16 +376,16 @@ body {
 
     <div class="plan-checkpoints">
       <div class="plan-checkpoints-head">
-        <div class="plan-checkpoints-title">Weekly checkpoints</div>
-        <button type="button" class="plan-backfill-btn" id="planBackfillDisciplinesBtn" style="display:none">Backfill triathlon disciplines</button>
+        <div class="plan-checkpoints-title">Metas por semana</div>
+        <button type="button" class="plan-backfill-btn" id="planBackfillDisciplinesBtn" style="display:none">Completar disciplinas</button>
       </div>
       <div id="planCheckpointList"></div>
     </div>
 
     <div class="plan-actions">
-      <button type="button" class="plan-action-btn" id="planReviewBtn"><i data-lucide="message-circle" style="width:13px;height:13px"></i> Review with chat</button>
-      <button type="button" class="plan-action-btn" id="planCompleteBtn">Mark completed</button>
-      <button type="button" class="plan-action-btn is-danger" id="planAbandonBtn">Abandon</button>
+      <button type="button" class="plan-action-btn" id="planReviewBtn"><i data-lucide="message-circle" style="width:13px;height:13px"></i> Revisar con el chat</button>
+      <button type="button" class="plan-action-btn" id="planCompleteBtn">Marcar como completado</button>
+      <button type="button" class="plan-action-btn is-danger" id="planAbandonBtn">Abandonar</button>
     </div>
   </div>
 
@@ -396,7 +396,7 @@ body {
   </div>
 
   <div id="planPastSection" class="plan-past-section" style="display:none">
-    <div class="plan-checkpoints-title">Past plans</div>
+    <div class="plan-checkpoints-title">Planes anteriores</div>
     <div id="planPastList"></div>
   </div>
 </div>
@@ -418,7 +418,7 @@ document.addEventListener('DOMContentLoaded', function () {
     return DayLib.plainDateKey(d);
   }
   function shortLabel(dateKeyStr) {
-    return DayLib.parseDateKey(dateKeyStr).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return DayLib.parseDateKey(dateKeyStr).toLocaleDateString('es-MX', { month: 'short', day: 'numeric' });
   }
   function todayKey() { return DayLib.effectiveDateKey(); }
 
@@ -659,8 +659,8 @@ document.addEventListener('DOMContentLoaded', function () {
       labels,
       legend: true,
       datasets: [
-        { label: 'Target', data: targetData, color: tickColor, dashed: true, spanGaps: true, fill: false },
-        { label: 'Actual', data: actualData, color: getComputedStyle(document.documentElement).getPropertyValue('--success').trim() || '#17E88F' },
+        { label: 'Meta', data: targetData, color: tickColor, dashed: true, spanGaps: true, fill: false },
+        { label: 'Real', data: actualData, color: getComputedStyle(document.documentElement).getPropertyValue('--success').trim() || '#17E88F' },
       ],
       maxTicksX: 7,
     });
@@ -1194,10 +1194,10 @@ document.addEventListener('DOMContentLoaded', function () {
   function describeDisciplines(d, opts) {
     const showBike = !opts || opts.showBike !== false;
     const parts = [];
-    if (d.run && d.run.km) parts.push('Run ' + d.run.km + 'km');
-    if (showBike && d.bike && d.bike.km) parts.push('Bike ' + d.bike.km + 'km');
-    if (d.swim && d.swim.sessions) parts.push('Swim ' + d.swim.sessions + '×' + (d.swim.meters ? '~' + d.swim.meters + 'm' : ''));
-    if (d.strength && d.strength.sessions) parts.push('Strength ' + d.strength.sessions);
+    if (d.run && d.run.km) parts.push('Correr ' + d.run.km + ' km');
+    if (showBike && d.bike && d.bike.km) parts.push('Bici ' + d.bike.km + ' km');
+    if (d.swim && d.swim.sessions) parts.push('Nado ' + d.swim.sessions + '×' + (d.swim.meters ? '~' + d.swim.meters + ' m' : ''));
+    if (d.strength && d.strength.sessions) parts.push('Fuerza ' + d.strength.sessions);
     return parts.join(' · ');
   }
   // Shared with main.html's own countdown badge — kept in sync by
@@ -1207,10 +1207,10 @@ document.addEventListener('DOMContentLoaded', function () {
   function raceCountdownLabel(raceDate, todayKeyStr) {
     if (!raceDate) return null;
     const days = Math.round((DayLib.parseDateKey(raceDate) - DayLib.parseDateKey(todayKeyStr)) / 86400000);
-    if (days > 1) return { days, text: days + ' days until your race' };
-    if (days === 1) return { days, text: '1 day until your race' };
-    if (days === 0) return { days, text: 'Race day! 🏁' };
-    return { days, text: 'Race day was ' + shortLabel(raceDate) };
+    if (days > 1) return { days, text: 'Faltan ' + days + ' días para tu carrera' };
+    if (days === 1) return { days, text: 'Falta 1 día para tu carrera' };
+    if (days === 0) return { days, text: '¡Hoy es la carrera! 🏁' };
+    return { days, text: 'La carrera fue el ' + shortLabel(raceDate) };
   }
   async function fetchActivityTypes() {
     const secret = getSecret();
@@ -1255,7 +1255,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const startLabel = shortLabel(plan.startDate);
     const endLabel = shortLabel(plan.endDate);
     const extra = matchedExercise ? (' · ' + matchedExercise.name)
-      : matchedActivityType ? (' · ' + matchedActivityType.name)
+      : matchedActivityType ? (' · ' + (/run/i.test(matchedActivityType.name) ? 'Correr' : matchedActivityType.name))
       : (plan.goalType === 'strength_pr' && plan.goalExerciseName) ? (' · "' + plan.goalExerciseName + '" (not matched to a configured exercise — showing checkpoints only)')
       : '';
     $('planGoalMeta').textContent = startLabel + ' → ' + endLabel + extra;
@@ -1392,7 +1392,7 @@ document.addEventListener('DOMContentLoaded', function () {
       $('planProgressBar').style.width = '0%';
     } else {
       $('planProgressNum').textContent = formatValue(current, unit);
-      $('planProgressTarget').textContent = 'of ' + formatValue(plan.targetValue, unit) + ' goal';
+      $('planProgressTarget').textContent = 'de ' + formatValue(plan.targetValue, unit);
       const frac = progressFraction(plan, current);
       $('planProgressBar').style.width = (frac == null ? 0 : Math.round(frac * 100)) + '%';
       $('planProgressBar').classList.toggle('is-loss-direction', plan.goalType === 'weight_loss');
@@ -1400,7 +1400,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Chart — one point per checkpoint week (plus the plan's own start
     // point), target line vs actual line.
-    const labels = ['Start'].concat(plan.weeklyCheckpoints.map((cp) => 'Wk ' + cp.weekNumber));
+    const labels = ['Inicio'].concat(plan.weeklyCheckpoints.map((cp) => 'Sem ' + cp.weekNumber));
     const targetData = [plan.startValue].concat(plan.weeklyCheckpoints.map((cp) => cp.targetValue));
     const actualData = [actualAsOf(plan, dataSources, plan.startDate)].concat(
       plan.weeklyCheckpoints.map((cp) => {
@@ -1428,7 +1428,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const asOf = range.end < todayK ? range.end : todayK;
       const cpCurrent = plan.goalType === 'other' ? null : actualAsOf(plan, dataSources, asOf);
       const status = plan.goalType === 'other' ? 'upcoming' : checkpointStatus(plan, cp, cpCurrent, todayK);
-      const statusLabel = { hit: 'Hit', missed: 'Missed', current: 'This week', upcoming: 'Upcoming' }[status];
+      const statusLabel = { hit: 'Cumplida', missed: 'No cumplida', current: 'Esta semana', upcoming: 'Próxima' }[status];
       // Phase 3.1: an optional per-discipline breakdown alongside the
       // existing single numeric targetValue/dot/status machinery above
       // — completely untouched by this, since that's still what drives
@@ -1445,7 +1445,7 @@ document.addEventListener('DOMContentLoaded', function () {
           // — see checkpointCanonicalRange's comment), not the raw
           // stored weekStartDate/+6 (which was off by one day from
           // every other week-boundary in this app).
-          '<div class="plan-checkpoint-label">Week ' + cp.weekNumber + '<div class="plan-checkpoint-week">' + shortLabel(range.start) + ' – ' + shortLabel(range.end) + ' · ' + statusLabel + '</div>' + disciplinesLine + '</div>' +
+          '<div class="plan-checkpoint-label">Semana ' + cp.weekNumber + '<div class="plan-checkpoint-week">' + shortLabel(range.start) + ' – ' + shortLabel(range.end) + ' · ' + statusLabel + '</div>' + disciplinesLine + '</div>' +
           '<div class="plan-checkpoint-val">' + formatValue(cp.targetValue, unit) + '</div>' +
         '</div>'
       );
@@ -1478,14 +1478,14 @@ document.addEventListener('DOMContentLoaded', function () {
         '<div class="plan-multi-row-head">' +
           '<span class="plan-multi-desc">' + escapeHtml(p.goalDescription) + ' <span style="color:var(--text-tertiary)">· started ' + escapeHtml(p.startDate || '—') + '</span></span>' +
           '<div class="plan-multi-actions">' +
-            '<button type="button" class="plan-multi-btn" data-id="' + escapeHtml(p.id) + '" data-status="completed">Mark completed</button>' +
-            '<button type="button" class="plan-multi-btn" data-id="' + escapeHtml(p.id) + '" data-status="abandoned">Abandon</button>' +
+            '<button type="button" class="plan-multi-btn" data-id="' + escapeHtml(p.id) + '" data-status="completed">Marcar como completado</button>' +
+            '<button type="button" class="plan-multi-btn" data-id="' + escapeHtml(p.id) + '" data-status="abandoned">Abandonar</button>' +
           '</div>' +
         '</div>' +
         '<button type="button" class="plan-multi-toggle" data-id="' + escapeHtml(p.id) + '">Show checkpoints (read-only)</button>' +
         '<div class="plan-multi-detail" id="planMultiDetail_' + escapeHtml(p.id) + '">' +
           (Array.isArray(p.weeklyCheckpoints) ? p.weeklyCheckpoints.map((cp) => (
-            '<div class="plan-multi-detail-row"><span>Week ' + cp.weekNumber + ' — ' + escapeHtml(cp.weekStartDate || '') + '</span><span>' + formatValue(cp.targetValue, p.targetUnit) + '</span></div>'
+            '<div class="plan-multi-detail-row"><span>Semana ' + cp.weekNumber + ' — ' + escapeHtml(cp.weekStartDate || '') + '</span><span>' + formatValue(cp.targetValue, p.targetUnit) + '</span></div>'
           )).join('') : '') +
         '</div>' +
       '</div>'
@@ -1514,7 +1514,7 @@ document.addEventListener('DOMContentLoaded', function () {
     $('planPastList').innerHTML = past.map((p) => (
       '<div class="plan-past-row">' +
         '<span class="plan-past-desc">' + escapeHtml(p.goalDescription) + '</span>' +
-        '<span class="plan-past-status ' + p.status + '">' + p.status + '</span>' +
+        '<span class="plan-past-status ' + p.status + '">' + ({ completed: 'completado', abandoned: 'abandonado', active: 'activo' }[p.status] || p.status) + '</span>' +
       '</div>'
     )).join('');
   }
@@ -1522,6 +1522,7 @@ document.addEventListener('DOMContentLoaded', function () {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  try { if (DayLib.loadProfile().chatEnabled === false) { $('planReviewBtn').style.display = 'none'; $('planNudgeReviewBtn').style.display = 'none'; } } catch (e) {}
   function openChatWithPrompt(prefill) {
     const fab = document.getElementById('chatFab');
     if (!fab) { alert('Chat isn\'t available on this device/page right now.'); return; }
@@ -1559,7 +1560,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let dismissedWeek = null;
     try { dismissedWeek = localStorage.getItem(PLAN_NUDGE_DISMISS_KEY_PREFIX + plan.id); } catch (e) {}
     if (String(dismissedWeek) === String(current.weekNumber)) { $('planNudge').style.display = 'none'; return; }
-    $('planNudgeText').textContent = 'Week ' + current.weekNumber + ' of your plan just started — want to check in?';
+    $('planNudgeText').textContent = 'Empezó la semana ' + current.weekNumber + ' de tu plan.';
     $('planNudge').style.display = 'flex';
     function dismiss() {
       try { localStorage.setItem(PLAN_NUDGE_DISMISS_KEY_PREFIX + plan.id, String(current.weekNumber)); } catch (e) {}
