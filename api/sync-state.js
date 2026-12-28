@@ -381,11 +381,11 @@
 // =============================================================
 
 import { fetchGarminActivities, GarminError } from '../lib/garmin.js';
-import { readAppState, writeAppState, casAppState, moveState, garminStore, movePhotos, putPhoto, signPhotos, deletePhoto, openJSON, sealJSON, hasServerKey } from '../lib/server-store.js';
+import { readAppState, writeAppState, casAppState, moveState, garminStore, notifKey, notifKeyOk, modifySealed, movePhotos, putPhoto, signPhotos, deletePhoto, openJSON, sealJSON, hasServerKey } from '../lib/server-store.js';
 import { whoopDays } from '../lib/whoop-server.js';
 import { addDays, mondayOf, buildStorage, loadBrowserLibs, todayKeyFor, DEFAULT_TZ } from '../lib/day-brief.js';
 import { computeWeek } from '../lib/week-review.js';
-import { MONEY_KEY, applyMoney, viewMoney } from '../lib/money.js';
+import { MONEY_KEY, applyMoney, applyNotif, viewMoney } from '../lib/money.js';
 
 const ALLOWED_KEYS = ['gym', 'dailystack'];
 const MAX_BODY_CHARS = 20000; // generous ceiling for a "summary" — guards against accidental raw dumps
@@ -974,18 +974,36 @@ export default async function handler(req, res) {
     if (!hasServerKey()) return res.status(500).json({ error: 'server key not configured' });
     res.setHeader('Cache-Control', 'no-store');
     try {
-      const row = await readAppState(MONEY_KEY), sealed = row && row.data && row.data.sealed;
-      let state = sealed ? openJSON(sealed) : null;
-      if (sealed && !state) return res.status(500).json({ error: 'money_unreadable' }); // nunca pisar lo que no se pudo abrir
+      let state = null;
       if (req.method === 'POST') {
-        let body = req.body;
+        let body = req.body, bad = null;
         if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
-        try { state = applyMoney(state, body); } catch (e) { return res.status(400).json({ error: e.message }); }
-        delete state._added;
-        await writeAppState(MONEY_KEY, { sealed: sealJSON(state), writtenAt: new Date().toISOString() });
+        try { state = await modifySealed(MONEY_KEY, (cur) => { try { const n = applyMoney(cur, body); delete n._added; return n; } catch (e) { bad = e; throw e; } }); }
+        catch (e) { if (bad) return res.status(400).json({ error: bad.message }); throw e; }
+      } else {
+        const row = await readAppState(MONEY_KEY), sealed = row && row.data && row.data.sealed;
+        state = sealed ? openJSON(sealed) : null;
+        if (sealed && !state) return res.status(500).json({ error: 'money_unreadable' });
+        if (req.query.key) return res.status(200).json({ ok: true, key: notifKey() });
       }
       return res.status(200).json({ ok: true, money: viewMoney(state) });
     } catch (e) { return res.status(500).json({ error: 'money_unexpected' }); }
+  }
+
+  // Avisos del banco desde un atajo del iPhone (iOS 27, "Notificación").
+  //   POST ?resource=aviso { clave, titulo, texto } -> { ok, result }
+  // La clave es propia (notifKey) y esta ruta nunca devuelve datos de él.
+  if (resource === 'aviso') {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
+    if (!hasServerKey()) return res.status(500).json({ error: 'server key not configured' });
+    res.setHeader('Cache-Control', 'no-store');
+    let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
+    if (!b || !notifKeyOk(b.clave)) return res.status(401).json({ error: 'clave incorrecta' });
+    try {
+      let result = '';
+      await modifySealed(MONEY_KEY, (cur) => { const r = applyNotif(cur, { title: String(b.titulo || '').slice(0, 200), body: String(b.texto || '').slice(0, 600) }); result = r.result; return r.state; });
+      return res.status(200).json({ ok: true, result });
+    } catch (e) { return res.status(500).json({ error: 'aviso_unexpected' }); }
   }
 
   // Intervals.icu (MyWhoosh llega aquí). La API key la escribe Julián en Row; se guarda
