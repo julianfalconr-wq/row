@@ -141,6 +141,22 @@ details.mo-more summary::after{content:"+";font-size:22px;color:var(--text-secon
       return { op: 'put', list: list, item: it };
     });
   }
+  function connect() {
+    var url = location.origin + '/api/sync-state?resource=aviso', L = ((M.notif || {}).recent || []);
+    var bg = document.createElement('div'); bg.className = 'v-modal-bg';
+    bg.innerHTML = '<div class="v-modal" role="dialog" aria-modal="true" aria-label="Conectar avisos de Revolut"><h4>Avisos de Revolut</h4><p>Estos dos datos van en el atajo de tu iPhone. La clave solo sirve para anotar avisos: no deja ver nada.</p><div class="mo-acts"><button type="button" class="mo-btn" data-c="url">Copiar enlace</button><button type="button" class="mo-btn" data-c="key">Copiar clave</button></div>' +
+      (L.length ? '<h3 style="margin-top:22px">Lo último que llegó</h3>' + L.map(function (x) { return '<div class="mo-row"><span class="n">' + esc(x.text) + '<small>' + (x.ok ? 'anotado' : 'ignorado') + '</small></span></div>'; }).join('') : '') + '<p class="mo-err" role="alert"></p><div class="v-act"><button type="button" class="cx">Cerrar</button></div></div>';
+    document.body.appendChild(bg); var err = bg.querySelector('.mo-err');
+    function done(b, t) { var o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; setTimeout(function () { b.textContent = o; }, 1800); }
+    // Safari solo deja copiar dentro del toque: la clave se pide al abrir
+    var key = null; fetch('/api/sync-state?resource=money&key=1', { headers: { 'x-dashboard-secret': V.secret() } }).then(function (r) { return r.json(); }).then(function (j) { key = j.key || null; }).catch(function () {});
+    bg.addEventListener('click', function (e) {
+      if (e.target === bg || e.target.classList.contains('cx')) return bg.remove();
+      var b = e.target.closest('[data-c]'); if (!b) return; err.textContent = '';
+      var v = b.dataset.c === 'url' ? url : key; if (!v) { err.textContent = 'Todavía no llega la clave. Intenta otra vez.'; return; }
+      navigator.clipboard.writeText(v).then(function () { done(b, 'Copiado'); }, function () { err.textContent = 'No se pudo copiar.'; });
+    });
+  }
   function remove(b) {
     var what = b.dataset.name; if (!confirm('¿Quitar "' + what + '"?')) return;
     b.disabled = true;
@@ -202,6 +218,8 @@ details.mo-more summary::after{content:"+";font-size:22px;color:var(--text-secon
     h += '<section class="v-card v-c12" style="padding-top:12px;padding-bottom:12px"><details class="mo-more"><summary>Suscripciones y cosas</summary><h3 style="margin-top:12px">Te cobran cada mes</h3>' +
       (M.subs.map(function (s) { return '<div class="mo-row"><span class="n">' + esc(s.name) + '<small>el día ' + s.day + '</small></span><span class="a">' + (s.currency === 'MXN' ? money(s.amount) : nf(s.amount, s.amount % 1 ? 2 : 0) + ' ' + esc(s.currency)) + '</span>' + x('subs', s) + '</div>'; }).join('') || '<div class="v-empty">Ninguna.</div>') + '<div class="mo-acts"><button type="button" class="mo-btn q" data-act="subs">Agregar suscripción</button></div>' +
       '<h3 style="margin-top:26px">Cosas (no suman)</h3>' + (M.things.map(function (s) { return '<div class="mo-row"><span class="n">' + esc(s.name) + '<small>lo que costó</small></span><span class="a">' + money(s.amount) + '</span>' + x('things', s) + '</div>'; }).join('') || '<div class="v-empty">Ninguna.</div>') + '<div class="mo-acts"><button type="button" class="mo-btn q" data-act="things">Agregar cosa</button></div></details></section>';
+    var N = M.notif || {}, nl = (N.recent || [])[0];
+    h += '<section class="v-card v-c12"><div class="mo-h"><h3>Avisos de Revolut</h3><button type="button" class="v-btn" data-act="notif">' + (N.last ? 'Ver conexión' : 'Conectar') + '</button></div><div class="mo-as">' + (N.last ? 'Último: ' + new Date(N.last).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Mexico_City' }) + (nl && !nl.ok ? ' · llegó, pero no era un movimiento' : ' · anotado') : 'Tu iPhone puede anotar cada pago solo.') + '</div></section>';
     box.innerHTML = h; run();
   }
 
@@ -229,7 +247,7 @@ details.mo-more summary::after{content:"+";font-size:22px;color:var(--text-secon
     var b = e.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-del')) return remove(b);
     if (b.dataset.goal) return editGoal(M.goals.filter(function (g) { return g.id === b.dataset.goal; })[0]);
-    ({ bal: editBalance, mov: addMove, goal: function () { editGoal(); }, subs: function () { addOther('subs'); }, things: function () { addOther('things'); } }[b.dataset.act] || function () {})();
+    ({ notif: connect, bal: editBalance, mov: addMove, goal: function () { editGoal(); }, subs: function () { addOther('subs'); }, things: function () { addOther('things'); } }[b.dataset.act] || function () {})();
   });
   box.addEventListener('input', function (e) {
     if (!e.target.dataset.m) return;

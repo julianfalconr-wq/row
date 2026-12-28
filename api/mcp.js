@@ -22,7 +22,7 @@
 // SUPABASE_SERVICE_KEY, GARMIN_PERSONAL_API_KEY, WHOOP_* (see libs).
 // =============================================================
 import crypto from 'node:crypto';
-import { signBlob, verifyBlob, readAppState, writeAppState, purgeOpen, hasServerKey, sealJSON, openJSON } from '../lib/server-store.js';
+import { signBlob, verifyBlob, readAppState, writeAppState, purgeOpen, modifySealed, hasServerKey, sealJSON, openJSON } from '../lib/server-store.js';
 import { buildDailyBrief, DEFAULT_TZ, addDays } from '../lib/day-brief.js';
 import { whoopDays } from '../lib/whoop-server.js';
 import { MONEY_KEY, CATS, applyMoney, viewMoney } from '../lib/money.js';
@@ -279,11 +279,13 @@ async function readMoney() {
 }
 async function updateMoney(args) {
   if (!args.accounts && !args.movements) throw new Error('accounts or movements is required');
-  let s = await readMoney();
+  const s = await modifySealed(MONEY_KEY, (cur) => {
+  let s = cur;
   if (args.accounts) s = applyMoney(s, { op: 'balance', accounts: args.accounts, note: args.note, at: args.at });
   if (args.movements) s = applyMoney(s, { op: 'moves', dedupe: true, within: !!args.accounts, moves: args.movements });
   delete s._added;
-  await writeAppState(MONEY_KEY, { sealed: sealJSON(s), writtenAt: new Date().toISOString() });
+  return s;
+  });
   const v = viewMoney(s);
   return { ok: true, total: v.total, asOf: v.asOf, goals: v.goals };
 }
